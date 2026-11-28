@@ -252,7 +252,10 @@ function detectCategory(text: string): {
     if (category === 'other') continue
     const hits = keywords.reduce((sum, kw) => {
       if (!lower.includes(kw)) return sum
-      return sum + (kw.includes(' ') || kw === 'streetlight' || kw === 'ಚರಂಡಿ' ? 2 : 1)
+      return (
+        sum +
+        (kw.includes(' ') || kw === 'streetlight' || kw === 'ಚರಂಡಿ' ? 2 : 1)
+      )
     }, 0)
     if (hits > bestHits) {
       bestHits = hits
