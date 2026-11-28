@@ -1,0 +1,100 @@
+name: NammaVoice CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.17.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Backend typecheck, build, and tests
+        run: |
+          pnpm --filter ./backend typecheck
+          pnpm --filter ./backend build
+          pnpm --filter ./backend test
+
+      - name: Frontend typecheck, lint, unit tests, and build
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm --filter ./frontend test:unit
+          pnpm build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter ./frontend exec playwright install --with-deps chromium
+
+      - name: Run Playwright component, accessibility, and E2E tests
+        run: pnpm test
+
+  docker-release-smoke:
+    needs: quality-and-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate Docker Compose config
+        run: docker compose config -q
+
+      - name: Build and start Docker Compose stack (keyless, no .env)
+        run: docker compose up --build -d
+
+      - name: Wait for PostgreSQL, backend, and frontend readiness
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/v1/ready >/dev/null; then
+              echo "Stack ready on attempt $i"
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose logs
+          exit 1
+
+      - name: Run full-stack release smoke test
+        run: node tests/release-smoke.mjs
+
+      - name: Restart containers and verify PostgreSQL persistence
+        run: |
+          docker compose restart
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/v1/ready >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          node tests/release-smoke.mjs --verify-id persisted
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Clean up containers and isolated volumes
+        if: always()
+        run: docker compose down -v
