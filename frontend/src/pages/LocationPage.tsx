@@ -1,12 +1,24 @@
-import { ArrowLeft, ArrowRight, Crosshair } from 'lucide-react'
+import type {
+  JurisdictionStatus,
+  LocationSearchResult,
+} from '@nammavoice/shared-types'
+import { ArrowLeft, ArrowRight, Crosshair, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { EvidenceUploader } from '@/components/evidence/EvidenceUploader'
-import { LocationPreview } from '@/components/location/LocationPreview'
+import { InteractiveMap } from '@/components/location/InteractiveMap'
 import { Button } from '@/components/ui/Button'
-import { Alert, Card, PageHeader, Spinner } from '@/components/ui/Feedback'
+import {
+  Alert,
+  Badge,
+  Card,
+  PageHeader,
+  Spinner,
+} from '@/components/ui/Feedback'
 import { Input } from '@/components/ui/Fields'
 import { useLanguage } from '@/i18n/language'
+import type { Message } from '@/i18n/messages'
+import { apiFetch } from '@/services/api/apiClient'
 import {
   deleteEvidenceFile,
   loadEvidenceFile,
@@ -14,12 +26,17 @@ import {
 } from '@/services/evidenceStorage'
 import { useDraftStore } from '@/store/useDraftStore'
 
+const DEFAULT_CENTER: [number, number] = [77.5946, 12.9716] // Bengaluru
+
 export function LocationPage() {
   const { locale, t } = useLanguage()
   const navigate = useNavigate()
   const { draft, updateLocation, confirmLocation, setEvidence } =
     useDraftStore()
 
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState<LocationSearchResult[]>([])
+  const [searchError, setSearchError] = useState<string | null>(null)
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null)
@@ -43,11 +60,76 @@ export function LocationPage() {
     return <Navigate to="/report" replace />
   }
 
+  const resolveReverseAndJurisdiction = async (
+    latitude: number,
+    longitude: number,
+  ) => {
+    try {
+      const res = await apiFetch<{
+        location: {
+          city: string
+          district: string
+          state: string
+          jurisdictionStatus: JurisdictionStatus
+        }
+      }>(
+        '/api/v1/locations/reverse',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ latitude, longitude }),
+        },
+        false,
+      )
+      updateLocation({
+        city: res.location.city || undefined,
+        district: res.location.district || undefined,
+        state: res.location.state || undefined,
+        jurisdictionStatus: res.location.jurisdictionStatus,
+      })
+    } catch {
+      // Offline / API error preserves manual location entry
+    }
+  }
+
+  const handleSearch = async () => {
+    const q = searchQuery.trim()
+    if (q.length < 2) return
+    setSearchError(null)
+    try {
+      const res = await apiFetch<{ results: LocationSearchResult[] }>(
+        `/api/v1/locations/search?q=${encodeURIComponent(q)}`,
+        {},
+        false,
+      )
+      setSearchResults(res.results)
+      if (res.results.length === 0) {
+        setSearchError(t('unavailable'))
+      }
+    } catch {
+      setSearchError(t('mapFallbackDetail'))
+    }
+  }
+
+  const applySearchResult = (item: LocationSearchResult) => {
+    updateLocation({
+      mode: 'map',
+      latitude: item.latitude,
+      longitude: item.longitude,
+      address: item.address,
+      landmark: item.landmark,
+      city: item.city,
+      district: item.district,
+      state: item.state,
+      postalCode: item.postalCode,
+      jurisdictionStatus: 'confirmed',
+    })
+    setSearchResults([])
+  }
+
   const handleUseCurrentLocation = () => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
-      setGpsError(
-        'Geolocation is not supported in this browser. Enter address or landmark manually below.',
-      )
+      setGpsError(t('mapFallbackDetail'))
       return
     }
     setGpsLoading(true)
@@ -63,23 +145,27 @@ export function LocationPage() {
           address:
             draft.location.address ||
             `GPS ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+          jurisdictionStatus: 'candidate',
         })
         setGpsLoading(false)
+        void resolveReverseAndJurisdiction(latitude, longitude)
       },
-      (err) => {
+      () => {
         setGpsLoading(false)
-        if (err.code === err.PERMISSION_DENIED) {
-          setGpsError(
-            'Location permission was denied. Please enter your address or nearby landmark manually.',
-          )
-        } else {
-          setGpsError(
-            'Could not determine GPS location. Please enter your address or landmark manually.',
-          )
-        }
+        setGpsError(t('mapFallbackDetail'))
       },
       { enableHighAccuracy: true, timeout: 10000 },
     )
+  }
+
+  const handleMarkerChange = (lat: number, lng: number) => {
+    updateLocation({
+      mode: 'map',
+      latitude: lat,
+      longitude: lng,
+      jurisdictionStatus: 'candidate',
+    })
+    void resolveReverseAndJurisdiction(lat, lng)
   }
 
   const handlePhotoChange = async (file: File | null) => {
@@ -104,11 +190,22 @@ export function LocationPage() {
         createdAt: new Date().toISOString(),
       })
     } catch {
-      setEvidenceStorageError(
-        'Could not save photo in local IndexedDB. You can still submit without photo evidence.',
-      )
+      setEvidenceStorageError(t('invalidImage'))
     }
   }
+
+  const mapCenter: [number, number] =
+    draft.location.longitude !== undefined &&
+    draft.location.latitude !== undefined
+      ? [draft.location.longitude, draft.location.latitude]
+      : DEFAULT_CENTER
+
+  const jurisdictionStatus: JurisdictionStatus =
+    draft.location.city && draft.location.state
+      ? draft.location.jurisdictionStatus === 'unknown'
+        ? 'candidate'
+        : (draft.location.jurisdictionStatus ?? 'candidate')
+      : 'unknown'
 
   const canConfirm =
     draft.location.address.trim().length > 0 ||
@@ -117,6 +214,9 @@ export function LocationPage() {
       draft.location.longitude !== undefined)
 
   const handleConfirm = () => {
+    if (draft.location.city && draft.location.state) {
+      updateLocation({ jurisdictionStatus: 'confirmed' })
+    }
     confirmLocation()
     navigate('/report/review')
   }
@@ -128,9 +228,64 @@ export function LocationPage() {
       </PageHeader>
 
       <Card className="space-y-4 p-5">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Input
+              label={t('searchLocationPlaceholder')}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={t('searchLocationPlaceholder')}
+            />
+          </div>
+          <Button variant="secondary" onClick={() => void handleSearch()}>
+            <Search size={16} aria-hidden="true" />
+            <span>{t('searchBtn')}</span>
+          </Button>
+        </div>
+
+        {searchError && (
+          <Alert tone="warning" title={t('location')}>
+            {searchError}
+          </Alert>
+        )}
+
+        {searchResults.length > 0 && (
+          <ul
+            aria-label={t('searchBtn')}
+            className="divide-y divide-border rounded-xl border border-border bg-surface"
+          >
+            {searchResults.map((item) => (
+              <li key={item.label}>
+                <button
+                  type="button"
+                  onClick={() => applySearchResult(item)}
+                  className="w-full px-4 py-3 text-left text-sm hover:bg-muted/10"
+                >
+                  <strong className="block text-primary">{item.label}</strong>
+                  <span className="text-xs text-muted">{item.landmark}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <InteractiveMap
+          center={mapCenter}
+          marker={
+            draft.location.longitude !== undefined &&
+            draft.location.latitude !== undefined
+              ? [draft.location.longitude, draft.location.latitude]
+              : mapCenter
+          }
+          draggableMarker
+          onMarkerChange={handleMarkerChange}
+          fallbackTitle={t('mapFallbackTitle')}
+          fallbackDetail={t('mapFallbackDetail')}
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
-            variant="secondary"
+            variant="outline"
             onClick={handleUseCurrentLocation}
             disabled={gpsLoading}
           >
@@ -153,6 +308,51 @@ export function LocationPage() {
             {gpsError}
           </Alert>
         )}
+      </Card>
+
+      <Card className="space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-primary">
+            {t('selectedLocationLabel')}
+          </h2>
+          <Badge
+            tone={jurisdictionStatus === 'confirmed' ? 'success' : 'neutral'}
+          >
+            {t('jurisdictionLabel')}:{' '}
+            {t(`jurisdiction_${jurisdictionStatus}` as Message)}
+          </Badge>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label={t('cityLabel')}
+            value={draft.location.city ?? ''}
+            onChange={(e) =>
+              updateLocation({
+                city: e.target.value,
+                jurisdictionStatus:
+                  e.target.value && draft.location.state
+                    ? 'candidate'
+                    : 'unknown',
+              })
+            }
+            placeholder="Bengaluru / Mysuru"
+          />
+          <Input
+            label={t('stateLabel')}
+            value={draft.location.state ?? ''}
+            onChange={(e) =>
+              updateLocation({
+                state: e.target.value,
+                jurisdictionStatus:
+                  draft.location.city && e.target.value
+                    ? 'candidate'
+                    : 'unknown',
+              })
+            }
+            placeholder="Karnataka"
+          />
+        </div>
 
         <Input
           label={t('addressLabel')}
@@ -177,24 +377,10 @@ export function LocationPage() {
           }
           placeholder="Government Primary School"
         />
-
-        {draft.location.latitude !== undefined &&
-          draft.location.longitude !== undefined && (
-            <p className="text-xs text-muted">
-              Coordinates: {draft.location.latitude.toFixed(5)},{' '}
-              {draft.location.longitude.toFixed(5)}
-            </p>
-          )}
       </Card>
 
-      <LocationPreview
-        address={draft.location.address || undefined}
-        landmark={draft.location.landmark || undefined}
-        status={draft.location.mode}
-      />
-
       {evidenceStorageError && (
-        <Alert tone="warning" title="Photo storage notice">
+        <Alert tone="warning" title={t('evidence')}>
           {evidenceStorageError}
         </Alert>
       )}

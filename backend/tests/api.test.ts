@@ -209,7 +209,12 @@ describe('NammaVoice Phase 4 Backend API', () => {
     const matched = await app.inject({
       method: 'POST',
       url: '/api/v1/routing/resolve',
-      payload: { category: 'roads', city: 'Bengaluru', state: 'Karnataka' },
+      payload: {
+        category: 'roads',
+        city: 'Bengaluru',
+        state: 'Karnataka',
+        jurisdictionStatus: 'confirmed',
+      },
     })
     expect(matched.statusCode).toBe(200)
     expect(matched.json().routing.submissionMode).toBe('assisted')

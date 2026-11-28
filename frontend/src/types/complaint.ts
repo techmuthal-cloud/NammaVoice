@@ -1,3 +1,4 @@
+import type { LocationPayload } from '@nammavoice/shared-types'
 import type {
   ComplaintStatus,
   SubmissionMode,
@@ -22,15 +23,7 @@ export type ComplaintCategory = (typeof complaintCategories)[number]
 export const urgencyLevels = ['low', 'medium', 'high', 'emergency'] as const
 export type UrgencyLevel = (typeof urgencyLevels)[number]
 
-export interface LocationDraft {
-  mode: 'gps' | 'manual' | 'unavailable'
-  latitude?: number
-  longitude?: number
-  accuracy?: number
-  address: string
-  landmark: string
-  confirmed: boolean
-}
+export type LocationDraft = LocationPayload
 
 export interface EvidenceMetadata {
   id: string

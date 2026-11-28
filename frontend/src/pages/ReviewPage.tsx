@@ -1,10 +1,20 @@
-import { ArrowLeft, CheckCircle2, Volume2 } from 'lucide-react'
+import type { RoutingResolution } from '@nammavoice/shared-types'
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Copy,
+  Download,
+  ExternalLink,
+  Volume2,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Alert, Badge, Card, PageHeader } from '@/components/ui/Feedback'
 import { Input, Select, Textarea } from '@/components/ui/Fields'
 import { useLanguage } from '@/i18n/language'
+import type { Message } from '@/i18n/messages'
+import { apiFetch } from '@/services/api/apiClient'
 import { loadEvidenceFile } from '@/services/evidenceStorage'
 import { speakText, stopSpeaking } from '@/services/voiceService'
 import { useComplaintsStore } from '@/store/useComplaintsStore'
@@ -31,6 +41,8 @@ export function ReviewPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submittedId, setSubmittedId] = useState<string | null>(null)
   const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null)
+  const [routing, setRouting] = useState<RoutingResolution | null>(null)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     let url: string | null = null
@@ -50,6 +62,40 @@ export function ReviewPage() {
     }
   }, [draft.evidence?.id])
 
+  useEffect(() => {
+    let active = true
+    void apiFetch<{ routing: RoutingResolution }>(
+      '/api/v1/routing/resolve',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: draft.category ?? 'other',
+          city: draft.location.city,
+          district: draft.location.district,
+          state: draft.location.state,
+          jurisdictionStatus: draft.location.jurisdictionStatus ?? 'unknown',
+        }),
+      },
+      false,
+    )
+      .then((res) => {
+        if (active) setRouting(res.routing)
+      })
+      .catch(() => {
+        // Offline / API unavailable falls back cleanly to internal tracking notice
+      })
+    return () => {
+      active = false
+    }
+  }, [
+    draft.category,
+    draft.location.city,
+    draft.location.district,
+    draft.location.state,
+    draft.location.jurisdictionStatus,
+  ])
+
   if (submittedId) {
     return <Navigate to={`/report/success/${submittedId}`} replace />
   }
@@ -60,8 +106,43 @@ export function ReviewPage() {
     return <Navigate to="/report/location" replace />
   }
 
+  const buildPlainSummary = () => {
+    return [
+      `Category: ${draft.category ?? 'other'}`,
+      `Title: ${draft.title}`,
+      `Description: ${draft.description}`,
+      draft.reportedDuration ? `Duration: ${draft.reportedDuration}` : null,
+      `Location: ${draft.location.address}`,
+      `Landmark: ${draft.location.landmark}`,
+      draft.location.city ? `City: ${draft.location.city}` : null,
+      draft.location.state ? `State: ${draft.location.state}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  const handleCopySummary = async () => {
+    try {
+      await navigator.clipboard.writeText(buildPlainSummary())
+      setCopied(true)
+      setTimeout(() => setCopied(false), 3000)
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  const handleDownloadSummary = () => {
+    const blob = new Blob([buildPlainSummary()], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'nammavoice-complaint-summary.txt'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const handleReadAloud = () => {
-    const summary = `Complaint title: ${draft.title}. Category: ${draft.category ?? 'other'}. Location: ${draft.location.landmark || draft.location.address}.`
+    const summary = `${draft.title}. ${draft.location.landmark || draft.location.address}.`
     speakText(summary, locale)
   }
 
@@ -110,13 +191,13 @@ export function ReviewPage() {
         </div>
 
         <Select
-          label="Category"
+          label={t('categoryLabel')}
           value={draft.category ?? 'other'}
           onChange={(e) => setCategory(e.target.value as ComplaintCategory)}
         >
           {complaintCategories.map((cat) => (
             <option key={cat} value={cat}>
-              {cat}
+              {t(`cat_${cat}` as Message)}
             </option>
           ))}
         </Select>
@@ -134,47 +215,86 @@ export function ReviewPage() {
         />
 
         <Select
-          label="Urgency"
+          label={t('urgencyLabel')}
           value={draft.urgency}
           onChange={(e) => setUrgency(e.target.value as UrgencyLevel)}
         >
           {urgencyLevels.map((lvl) => (
             <option key={lvl} value={lvl}>
-              {lvl}
+              {t(`urg_${lvl}` as Message)}
             </option>
           ))}
         </Select>
 
         <Input
-          label="Address"
+          label={t('addressLabel')}
           value={draft.location.address}
           onChange={(e) => updateLocation({ address: e.target.value })}
         />
 
         <Input
-          label="Landmark"
+          label={t('landmarkLabel')}
           value={draft.location.landmark}
           onChange={(e) => updateLocation({ landmark: e.target.value })}
         />
 
-        {draft.originalTranscript && (
-          <div className="rounded-lg bg-muted/10 p-3 text-sm">
-            <strong>Original transcript:</strong>
-            <p className="mt-1 whitespace-pre-wrap">
-              {draft.originalTranscript}
-            </p>
-          </div>
-        )}
-
         {evidenceUrl && (
           <div className="space-y-2">
-            <strong className="text-sm">Photo evidence</strong>
+            <strong className="text-sm">{t('evidence')}</strong>
             <img
               src={evidenceUrl}
-              alt="Selected complaint evidence"
+              alt={t('photoPreview')}
               className="max-h-56 rounded-lg border border-border object-contain"
             />
           </div>
+        )}
+      </Card>
+
+      <Card className="space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-primary">
+            {t('authoritySectionTitle')}
+          </h2>
+          {routing?.verified && (
+            <Badge tone="success">{t('verifiedPortalLabel')}</Badge>
+          )}
+        </div>
+        <p className="text-sm text-muted">
+          {routing?.reason ?? t('portalDisclaimer')}
+        </p>
+
+        {routing?.authority && (
+          <p className="text-sm">
+            <strong>{routing.authority.name}</strong> ·{' '}
+            {routing.authority.department}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => void handleCopySummary()}>
+            <Copy size={15} aria-hidden="true" />
+            <span>{copied ? t('copiedNotice') : t('copySummaryBtn')}</span>
+          </Button>
+          <Button variant="outline" onClick={handleDownloadSummary}>
+            <Download size={15} aria-hidden="true" />
+            <span>{t('downloadSummaryBtn')}</span>
+          </Button>
+          {routing?.verified && routing.safePortalUrl && (
+            <a
+              href={routing.safePortalUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="ui-button"
+              data-variant="secondary"
+            >
+              <span>{t('openOfficialPortalBtn')}</span>
+              <ExternalLink size={15} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+
+        {routing?.verified && (
+          <p className="text-xs text-muted">{t('portalDisclaimer')}</p>
         )}
       </Card>
 

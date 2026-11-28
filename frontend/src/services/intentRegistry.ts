@@ -1,6 +1,12 @@
 import type { Locale } from '@/i18n/messages'
 
 export type VoiceActionIntent =
+  | { type: 'use_current_location' }
+  | { type: 'search_landmark'; query: string }
+  | { type: 'confirm_location' }
+  | { type: 'enter_address_manually' }
+  | { type: 'which_department' }
+  | { type: 'open_portal' }
   | { type: 'change_location' }
   | { type: 'read_summary' }
   | { type: 'confirm_complaint' }
@@ -14,7 +20,7 @@ export type VoiceActionIntent =
 
 /**
  * Controlled intent registry mapping explicit voice/text commands to safe
- * application actions. Never permits arbitrary navigation or DB execution.
+ * application actions. Never permits arbitrary navigation, URLs, or DB execution.
  */
 export function resolveVoiceIntent(rawText: string): VoiceActionIntent {
   const text = rawText.trim()
@@ -37,6 +43,45 @@ export function resolveVoiceIntent(rawText: string): VoiceActionIntent {
   }
   if (/\b(speak in english|switch to english)\b/i.test(lower)) {
     return { type: 'change_language', locale: 'en-IN' }
+  }
+  if (
+    /\b(use my current location|use current location|detect gps|ನನ್ನ ಪ್ರಸ್ತುತ ಸ್ಥಳ)\b/i.test(
+      lower,
+    )
+  ) {
+    return { type: 'use_current_location' }
+  }
+  if (
+    /\b(confirm this location|confirm location|ಸ್ಥಳ ದೃಢೀಕರಿಸಿ)\b/i.test(lower)
+  ) {
+    return { type: 'confirm_location' }
+  }
+  if (
+    /\b(enter the address manually|enter address manually|manual location)\b/i.test(
+      lower,
+    )
+  ) {
+    return { type: 'enter_address_manually' }
+  }
+  if (
+    /\b(which department handles this issue|which department|which authority)\b/i.test(
+      lower,
+    )
+  ) {
+    return { type: 'which_department' }
+  }
+  if (
+    /\b(open the official complaint portal|open official portal|open portal)\b/i.test(
+      lower,
+    )
+  ) {
+    return { type: 'open_portal' }
+  }
+  const searchMatch = text.match(
+    /^(?:search for a landmark|search landmark|search)\s+(.+)$/i,
+  )
+  if (searchMatch?.[1]) {
+    return { type: 'search_landmark', query: searchMatch[1].trim() }
   }
   if (
     /\b(change the location|edit location|change location|ಸ್ಥಳ ಬದಲಿಸಿ)\b/i.test(

@@ -31,6 +31,72 @@ test('complete citizen journey via REST API, draft preservation on error, and ad
       return
     }
 
+    if (path === '/api/v1/locations/search' && req.method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          results: [
+            {
+              label: 'Indiranagar, Bengaluru, Karnataka',
+              address:
+                '100 Feet Road, Indiranagar, Bengaluru, Karnataka 560038',
+              landmark: 'Indiranagar Metro Station',
+              city: 'Bengaluru',
+              district: 'Bengaluru Urban',
+              state: 'Karnataka',
+              postalCode: '560038',
+              latitude: 12.9784,
+              longitude: 77.6408,
+              jurisdictionStatus: 'candidate',
+              source: 'local_karnataka_directory',
+            },
+          ],
+        }),
+      })
+      return
+    }
+
+    if (path === '/api/v1/routing/resolve' && req.method() === 'POST') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          routing: {
+            category: 'roads',
+            submissionMode: 'assisted',
+            verified: true,
+            jurisdictionStatus: 'confirmed',
+            authority: {
+              id: '11111111-1111-4111-8111-111111111101',
+              name: 'BBMP Sahaaya (Roads)',
+              department: 'Road Infrastructure',
+              categoryId: 'roads',
+              city: 'Bengaluru',
+              state: 'Karnataka',
+              portalUrl: 'https://bbmp.gov.in',
+              verificationStatus: 'verified_portal',
+              notes: null,
+            },
+            candidates: [],
+            safePortalUrl: 'https://bbmp.gov.in',
+            reason:
+              'Matched verified portal for Bengaluru, Karnataka (BBMP Sahaaya (Roads)) for assisted citizen submission.',
+          },
+        }),
+      })
+      return
+    }
+
+    if (path === '/api/v1/complaints/map' && req.method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: store }),
+      })
+      return
+    }
+
     if (path === '/api/v1/complaints' && req.method() === 'POST') {
       if (failNextCreate) {
         failNextCreate = false
@@ -221,15 +287,24 @@ test('complete citizen journey via REST API, draft preservation on error, and ad
   ).toBeVisible()
   await page.getByRole('button', { name: 'Continue to location' }).click()
 
-  // 3. Location confirmation
+  // 3. Location confirmation (search + manual address + jurisdiction)
   await expect(page).toHaveURL(/\/report\/location/)
+  await page.getByPlaceholder(/Search area or landmark/i).fill('Indiranagar')
+  await page.getByRole('button', { name: 'Search' }).click()
+  await page.getByText('Indiranagar, Bengaluru, Karnataka').click()
   await page
     .getByLabel('Street, area, or address')
     .fill('4th Cross, Indiranagar')
   await page.getByRole('button', { name: 'Confirm location & review' }).click()
 
-  // 4. Review: first submit fails (503) -> error shown, draft preserved
+  // 4. Review: verified authority handoff shown, first submit fails (503) -> error shown, draft preserved
   await expect(page).toHaveURL(/\/report\/review/)
+  await expect(
+    page.getByText('BBMP Sahaaya (Roads)', { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: /Open official grievance portal/i }),
+  ).toHaveAttribute('href', 'https://bbmp.gov.in')
   await page.getByLabel('Title').fill('Deep pothole near school gate')
   await page.getByRole('button', { name: 'Confirm & create complaint' }).click()
   await expect(page.getByText(/Temporary backend outage/i)).toBeVisible()
@@ -255,7 +330,14 @@ test('complete citizen journey via REST API, draft preservation on error, and ad
     page.getByRole('heading', { name: 'Deep pothole near school gate' }),
   ).toBeVisible()
 
-  // 6. Demo Admin dashboard status update
+  // 6. Citizen complaint map
+  await page.goto('/map')
+  await expect(
+    page.getByRole('heading', { name: 'My complaint locations' }),
+  ).toBeVisible()
+  await expect(page.getByText('Deep pothole near school gate')).toBeVisible()
+
+  // 7. Demo Admin dashboard status update
   await page.goto('/admin')
   await expect(
     page.getByRole('heading', { name: 'Demonstration Admin Dashboard' }),

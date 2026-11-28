@@ -324,5 +324,21 @@ describe('30-example multilingual evaluation & controlled intent registry', () =
     })
     expect(resolveVoiceIntent('Stop speaking').type).toBe('stop_speaking')
     expect(resolveVoiceIntent('Cancel this report').type).toBe('cancel_report')
+    expect(resolveVoiceIntent('Use my current location').type).toBe(
+      'use_current_location',
+    )
+    expect(resolveVoiceIntent('Confirm this location').type).toBe(
+      'confirm_location',
+    )
+    expect(
+      resolveVoiceIntent('Which department handles this issue?').type,
+    ).toBe('which_department')
+    expect(resolveVoiceIntent('Open the official complaint portal').type).toBe(
+      'open_portal',
+    )
+    expect(resolveVoiceIntent('Search landmark Indiranagar')).toEqual({
+      type: 'search_landmark',
+      query: 'Indiranagar',
+    })
   })
 })

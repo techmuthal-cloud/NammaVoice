@@ -49,11 +49,19 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Added backend-only `POST /api/v1/ai/extract` with Zod-validated optional LLM support and zero-key deterministic fallback.
 - [x] Verified 30-example multilingual evaluation (`multilingualEval.test.ts`), 8/8 frontend unit tests, 5/5 backend integration tests, 13/13 Playwright E2E + axe accessibility + responsive tests, and production build.
 
+## Phase 6 — Maps, location intelligence & verified integrations (Completed)
+
+- [x] Fixed critical routing defect in `backend/src/modules/routing/routes.ts`: city-specific rules no longer match when `city`, `state`, or `jurisdictionStatus` is missing/unknown; enforced `https://` URL safety validation.
+- [x] Added migration `backend/migrations/002_phase6_locations_authorities.sql` and seed `backend/seeds/002_phase6_authorities.sql` covering verified Bengaluru and Mysuru authorities (`docs/AUTHORITY_DIRECTORY.md`).
+- [x] Added `GET /api/v1/locations/search`, `POST /api/v1/locations/reverse`, `POST /api/v1/locations/jurisdiction`, `GET /api/v1/complaints/map` (session-owned), and `GET /api/v1/admin/map` (token-protected).
+- [x] Integrated lazy-loaded MapLibre GL JS (`InteractiveMap.tsx`) with OpenStreetMap raster tiles and manual/WebGL-failure fallback across `LocationPage.tsx` and `MapPage.tsx`.
+- [x] Added verified assisted portal handoff, copyable/downloadable complaint summary (`ReviewPage.tsx`), location voice intents (`intentRegistry.ts`), and full `en-IN`/`kn-IN`/`hi-IN` localization.
+- [x] Verified `pnpm --filter ./backend test` (9/9 Vitest tests), `pnpm --filter ./frontend test:unit` (8/8), `pnpm test` (13/13 Playwright E2E + axe + responsive), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, and `pnpm build`.
+
 ## Pending milestones
 
-| Phase                           | Priority and dependency                    | Tasks and exit condition                                                                             |
-| ------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| 6 Maps and integrations         | P0 manual fallback, P1 providers; Phase 5  | Add MapLibre tiles and verified/assisted authority handoff. Verify denial and service failure paths. |
-| 7 Testing and security          | P0, Phases 1–6                             | Run accessibility, security and end-to-end checks, then fix regressions.                             |
-| 8 Docker, GitHub and deployment | P0 Compose and GitHub, P1 hosting; Phase 7 | Prove fresh-clone startup and CI. Publish after approval.                                            |
-| 9 Demo and pitch                | P0, stable demo flow                       | Record a ≤3-minute demo and prepare the PDF pitch meeting the submission checklist.                  |
+| Phase                           | Priority and dependency                    | Tasks and exit condition                                                            |
+| ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| 7 Testing and security          | P0, Phases 1–6                             | Run accessibility, security and end-to-end checks, then fix regressions.            |
+| 8 Docker, GitHub and deployment | P0 Compose and GitHub, P1 hosting; Phase 7 | Prove fresh-clone startup and CI. Publish after approval.                           |
+| 9 Demo and pitch                | P0, stable demo flow                       | Record a ≤3-minute demo and prepare the PDF pitch meeting the submission checklist. |

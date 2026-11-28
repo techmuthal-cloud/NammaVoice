@@ -12,6 +12,7 @@ import { registerAdminRoutes } from './modules/admin/routes.js'
 import { registerAiRoutes } from './modules/ai/routes.js'
 import { registerCategoryRoutes } from './modules/categories/routes.js'
 import { registerComplaintRoutes } from './modules/complaints/routes.js'
+import { registerLocationRoutes } from './modules/locations/routes.js'
 import { registerRoutingRoutes } from './modules/routing/routes.js'
 import { registerSessionRoutes } from './modules/sessions/routes.js'
 import { AppError } from './utils/errors.js'
@@ -85,6 +86,7 @@ export async function buildApp(
   registerSessionRoutes(app, db, config)
   registerCategoryRoutes(app, db)
   registerComplaintRoutes(app, db, config)
+  registerLocationRoutes(app, db, config)
   registerRoutingRoutes(app, db)
   registerAdminRoutes(app, db, config)
   registerAiRoutes(app, config)

@@ -94,7 +94,9 @@ export function ComplaintDetailPage() {
       <LocationPreview
         address={record.location.address || undefined}
         landmark={record.location.landmark || undefined}
-        status={record.location.mode}
+        status={
+          record.location.mode === 'map' ? 'manual' : record.location.mode
+        }
       />
 
       {evidenceUrl && (

@@ -10,10 +10,15 @@ export const localeSchema = z.enum(locales)
 export const complaintCategorySchema = z.enum(complaintCategories)
 export const urgencySchema = z.enum(urgencyLevels)
 export const complaintStatusSchema = z.enum(complaintStatuses)
+export const jurisdictionStatusSchema = z.enum([
+  'confirmed',
+  'candidate',
+  'unknown',
+])
 
 export const locationPayloadSchema = z
   .object({
-    mode: z.enum(['gps', 'manual', 'unavailable']),
+    mode: z.enum(['gps', 'manual', 'map', 'unavailable']),
     latitude: z.number().min(-90).max(90).optional(),
     longitude: z.number().min(-180).max(180).optional(),
     accuracy: z.number().min(0).max(100000).optional(),
@@ -22,6 +27,9 @@ export const locationPayloadSchema = z
     city: z.string().trim().max(120).optional(),
     district: z.string().trim().max(120).optional(),
     state: z.string().trim().max(120).optional(),
+    postalCode: z.string().trim().max(20).optional(),
+    ward: z.string().trim().max(120).optional(),
+    jurisdictionStatus: jurisdictionStatusSchema.optional().default('unknown'),
     confirmed: z.boolean(),
   })
   .refine(
@@ -55,7 +63,27 @@ export const updateStatusSchema = z.object({
 export const resolveRoutingSchema = z.object({
   category: complaintCategorySchema,
   city: z.string().trim().max(120).optional(),
+  district: z.string().trim().max(120).optional(),
   state: z.string().trim().max(120).optional(),
+  jurisdictionStatus: jurisdictionStatusSchema.optional().default('unknown'),
+})
+
+export const locationSearchQuerySchema = z.object({
+  q: z.string().trim().min(2).max(160),
+})
+
+export const reverseGeocodeSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+})
+
+export const jurisdictionResolveSchema = z.object({
+  address: z.string().trim().max(500).optional(),
+  city: z.string().trim().max(120).optional(),
+  district: z.string().trim().max(120).optional(),
+  state: z.string().trim().max(120).optional(),
+  latitude: z.number().min(-90).max(90).optional(),
+  longitude: z.number().min(-180).max(180).optional(),
 })
 
 export const listComplaintsQuerySchema = z.object({

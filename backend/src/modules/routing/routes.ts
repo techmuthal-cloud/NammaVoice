@@ -15,11 +15,48 @@ interface AuthorityRow {
   city: string | null
   state: string | null
   portal_url: string | null
+  official_website: string | null
+  verification_source: string | null
+  verified_date: string | null
   verification_status: 'verified_portal' | 'candidate_unverified'
   notes: string | null
 }
 
+export function isSafeHttpsUrl(url: string | null | undefined): url is string {
+  if (!url) return false
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+export function normalizeCityName(raw?: string | null): string | null {
+  if (!raw) return null
+  const lower = raw.trim().toLowerCase()
+  if (!lower) return null
+  if (lower === 'bangalore' || lower === 'bengaluru' || lower === 'ಬೆಂಗಳೂರು') {
+    return 'Bengaluru'
+  }
+  if (lower === 'mysore' || lower === 'mysuru' || lower === 'ಮೈಸೂರು') {
+    return 'Mysuru'
+  }
+  return raw.trim()
+}
+
+export function normalizeStateName(raw?: string | null): string | null {
+  if (!raw) return null
+  const lower = raw.trim().toLowerCase()
+  if (!lower) return null
+  if (lower === 'karnataka' || lower === 'ka' || lower === 'ಕರ್ನಾಟಕ') {
+    return 'Karnataka'
+  }
+  return raw.trim()
+}
+
 function mapAuthority(row: AuthorityRow): AuthorityRecord {
+  const safeUrl = isSafeHttpsUrl(row.portal_url) ? row.portal_url : null
   return {
     id: row.id,
     name: row.name,
@@ -27,8 +64,15 @@ function mapAuthority(row: AuthorityRow): AuthorityRecord {
     categoryId: row.category_id,
     city: row.city,
     state: row.state,
-    portalUrl: row.portal_url,
-    verificationStatus: row.verification_status,
+    portalUrl: safeUrl,
+    officialWebsite: isSafeHttpsUrl(row.official_website)
+      ? row.official_website
+      : safeUrl,
+    verificationSource: row.verification_source,
+    verifiedDate: row.verified_date,
+    verificationStatus: safeUrl
+      ? row.verification_status
+      : 'candidate_unverified',
     notes: row.notes,
   }
 }
@@ -36,9 +80,11 @@ function mapAuthority(row: AuthorityRow): AuthorityRecord {
 export function registerRoutingRoutes(app: FastifyInstance, db: Database) {
   app.get('/api/v1/authorities', async () => {
     const res = await db.query<AuthorityRow>(
-      `SELECT id, name, department, category_id, city, state, portal_url, verification_status, notes
+      `SELECT id, name, department, category_id, city, state, portal_url,
+              official_website, verification_source, verified_date,
+              verification_status, notes
        FROM authorities
-       ORDER BY name ASC`,
+       ORDER BY city ASC NULLS LAST, name ASC`,
     )
     return { authorities: res.rows.map(mapAuthority) }
   })
@@ -54,44 +100,75 @@ export function registerRoutingRoutes(app: FastifyInstance, db: Database) {
       )
     }
 
-    const { category, city, state } = parsed.data
-    const res = await db.query<
+    const { category, jurisdictionStatus } = parsed.data
+    const city = normalizeCityName(parsed.data.city)
+    const state = normalizeStateName(parsed.data.state)
+
+    // Fix: Never match city-specific verified rules when city or state is missing!
+    if (!city || !state) {
+      const resolution: RoutingResolution = {
+        category,
+        submissionMode: 'internal',
+        verified: false,
+        jurisdictionStatus: 'unknown',
+        authority: null,
+        candidates: [],
+        safePortalUrl: null,
+        reason:
+          'City and state must be established before recommending a verified authority. Using internal NammaVoice tracking.',
+      }
+      return { routing: resolution }
+    }
+
+    // Strict exact city + state match first
+    const exactRes = await db.query<
       AuthorityRow & { rule_submission_mode: 'internal' | 'assisted' }
     >(
       `SELECT a.*, r.submission_mode AS rule_submission_mode
        FROM routing_rules r
        JOIN authorities a ON a.id = r.authority_id
        WHERE r.category_id = $1
-         AND ($2::text IS NULL OR LOWER(r.city) = LOWER($2) OR r.city IS NULL)
-         AND ($3::text IS NULL OR LOWER(r.state) = LOWER($3) OR r.state IS NULL)
-       ORDER BY r.priority ASC
-       LIMIT 1`,
-      [category, city ?? null, state ?? null],
+         AND LOWER(r.city) = LOWER($2)
+         AND LOWER(r.state) = LOWER($3)
+       ORDER BY r.priority ASC`,
+      [category, city, state],
     )
 
-    const match = res.rows[0]
-    if (!match) {
+    const candidates = exactRes.rows.map(mapAuthority)
+    const primary = candidates[0] ?? null
+
+    if (!primary) {
       const resolution: RoutingResolution = {
         category,
         submissionMode: 'internal',
         verified: false,
+        jurisdictionStatus,
         authority: null,
-        reason:
-          'No verified jurisdiction mapping found for this category and location. Using internal NammaVoice tracking.',
+        candidates: [],
+        safePortalUrl: null,
+        reason: `No verified ${category} authority mapping exists for ${city}, ${state}. Using internal NammaVoice tracking.`,
       }
       return { routing: resolution }
     }
 
-    const authority = mapAuthority(match)
-    const verified = authority.verificationStatus === 'verified_portal'
+    const verified =
+      primary.verificationStatus === 'verified_portal' &&
+      isSafeHttpsUrl(primary.portalUrl) &&
+      jurisdictionStatus !== 'unknown'
+
     const resolution: RoutingResolution = {
       category,
       submissionMode: verified ? 'assisted' : 'internal',
       verified,
-      authority,
+      jurisdictionStatus,
+      authority: primary,
+      candidates,
+      safePortalUrl: verified ? primary.portalUrl : null,
       reason: verified
-        ? 'Matched a verified municipal portal for assisted citizen submission.'
-        : 'Matched an unverified candidate authority; keeping internal tracking.',
+        ? candidates.length > 1
+          ? `Matched ${candidates.length} candidate authorities for ${city}, ${state}; showing highest-priority verified portal for assisted submission.`
+          : `Matched verified portal for ${city}, ${state} (${primary.name}) for assisted citizen submission.`
+        : 'Jurisdiction is not confirmed or authority portal is unverified; using internal tracking.',
     }
     return { routing: resolution }
   })

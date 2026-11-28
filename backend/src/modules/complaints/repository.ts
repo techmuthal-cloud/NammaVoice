@@ -40,6 +40,9 @@ interface ComplaintRow {
   city: string | null
   district: string | null
   state: string | null
+  postal_code: string | null
+  ward: string | null
+  jurisdiction_status: 'confirmed' | 'candidate' | 'unknown' | null
 }
 
 interface HistoryRow {
@@ -144,6 +147,9 @@ async function hydrateRecord(
       city: row.city ?? undefined,
       district: row.district ?? undefined,
       state: row.state ?? undefined,
+      postalCode: row.postal_code ?? undefined,
+      ward: row.ward ?? undefined,
+      jurisdictionStatus: row.jurisdiction_status ?? 'unknown',
       confirmed: true,
     },
     evidence,
@@ -169,7 +175,8 @@ export class ComplaintRepository {
       const existingRes = await tx.query<ComplaintRow>(
         `SELECT c.*, c.idempotency_key AS draft_id,
                 l.mode AS loc_mode, l.latitude, l.longitude, l.accuracy_meters,
-                l.address, l.landmark, l.city, l.district, l.state
+                l.address, l.landmark, l.city, l.district, l.state,
+                l.postal_code, l.ward, l.jurisdiction_status
          FROM complaints c
          JOIN complaint_locations l ON l.complaint_id = c.id
          WHERE c.session_id = $1 AND c.idempotency_key = $2`,
@@ -217,8 +224,8 @@ export class ComplaintRepository {
       await tx.query(
         `INSERT INTO complaint_locations (
           id, complaint_id, mode, latitude, longitude, accuracy_meters,
-          address, landmark, city, district, state
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+          address, landmark, city, district, state, postal_code, ward, jurisdiction_status
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [
           crypto.randomUUID(),
           id,
@@ -231,6 +238,9 @@ export class ComplaintRepository {
           payload.location.city ?? null,
           payload.location.district ?? null,
           payload.location.state ?? null,
+          payload.location.postalCode ?? null,
+          payload.location.ward ?? null,
+          payload.location.jurisdictionStatus ?? 'unknown',
         ],
       )
 
@@ -244,7 +254,8 @@ export class ComplaintRepository {
       const insertedRes = await tx.query<ComplaintRow>(
         `SELECT c.*, c.idempotency_key AS draft_id,
                 l.mode AS loc_mode, l.latitude, l.longitude, l.accuracy_meters,
-                l.address, l.landmark, l.city, l.district, l.state
+                l.address, l.landmark, l.city, l.district, l.state,
+                l.postal_code, l.ward, l.jurisdiction_status
          FROM complaints c
          JOIN complaint_locations l ON l.complaint_id = c.id
          WHERE c.id = $1`,

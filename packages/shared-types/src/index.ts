@@ -34,7 +34,8 @@ export type ComplaintStatus = (typeof complaintStatuses)[number]
 export const submissionModes = ['internal', 'assisted', 'official'] as const
 export type SubmissionMode = (typeof submissionModes)[number]
 
-export type LocationMode = 'gps' | 'manual' | 'unavailable'
+export type LocationMode = 'gps' | 'manual' | 'map' | 'unavailable'
+export type JurisdictionStatus = 'confirmed' | 'candidate' | 'unknown'
 
 export interface LocationPayload {
   mode: LocationMode
@@ -46,6 +47,9 @@ export interface LocationPayload {
   city?: string
   district?: string
   state?: string
+  postalCode?: string
+  ward?: string
+  jurisdictionStatus?: JurisdictionStatus
   confirmed: boolean
 }
 
@@ -105,6 +109,9 @@ export interface AuthorityRecord {
   city: string | null
   state: string | null
   portalUrl: string | null
+  officialWebsite?: string | null
+  verificationSource?: string | null
+  verifiedDate?: string | null
   verificationStatus: 'verified_portal' | 'candidate_unverified'
   notes: string | null
 }
@@ -113,8 +120,25 @@ export interface RoutingResolution {
   category: ComplaintCategory
   submissionMode: SubmissionMode
   verified: boolean
+  jurisdictionStatus: JurisdictionStatus
   authority: AuthorityRecord | null
+  candidates: AuthorityRecord[]
+  safePortalUrl: string | null
   reason: string
+}
+
+export interface LocationSearchResult {
+  label: string
+  address: string
+  landmark: string
+  city: string
+  district: string
+  state: string
+  postalCode?: string
+  latitude: number
+  longitude: number
+  jurisdictionStatus: JurisdictionStatus
+  source: 'nominatim' | 'local_karnataka_directory'
 }
 
 export interface AdminAnalytics {

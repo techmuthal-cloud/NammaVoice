@@ -67,7 +67,19 @@ export function ReportPage() {
         setLocale(intent.locale)
         return
       case 'change_location':
+      case 'use_current_location':
+      case 'enter_address_manually':
+      case 'search_landmark':
         navigate('/report/location')
+        return
+      case 'confirm_location':
+      case 'which_department':
+      case 'open_portal':
+        if (draft.location.confirmed) {
+          navigate('/report/review')
+        } else if (draft.description) {
+          navigate('/report/location')
+        }
         return
       case 'show_complaints':
       case 'check_status':
