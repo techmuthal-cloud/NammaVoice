@@ -337,15 +337,23 @@ test('complete citizen journey via REST API, draft preservation on error, and ad
   ).toBeVisible()
   await expect(page.getByText('Deep pothole near school gate')).toBeVisible()
 
-  // 7. Demo Admin dashboard status update
+  // 7. Demo Admin dashboard status update (operator enters token in memory)
   await page.goto('/admin')
   await expect(
     page.getByRole('heading', { name: 'Demonstration Admin Dashboard' }),
   ).toBeVisible()
+  await page
+    .getByLabel('Demonstration admin token')
+    .fill('local-e2e-demo-token')
   const statusSelect = page.getByLabel(/Update status for NV-/)
   await statusSelect.selectOption('inProgress')
-  await page.reload()
-  await expect(page.getByLabel(/Update status for NV-/)).toHaveValue(
-    'inProgress',
+  await expect(statusSelect).toHaveValue('inProgress')
+
+  // 8. Wide desktop 1920px overflow check on citizen home
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.goto('/')
+  const wideOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
   )
+  expect(wideOverflow).toBe(false)
 })

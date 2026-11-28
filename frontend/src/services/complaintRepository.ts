@@ -14,10 +14,6 @@ export interface ComplaintRepository {
   ): Promise<ComplaintRecord>
 }
 
-const DEMO_ADMIN_TOKEN =
-  (import.meta.env.VITE_DEMO_ADMIN_TOKEN as string | undefined) ??
-  'nammavoice-demo-admin'
-
 export class ApiComplaintRepository implements ComplaintRepository {
   async list(): Promise<ComplaintRecord[]> {
     await ensureGuestSession()
@@ -104,14 +100,18 @@ export class ApiComplaintRepository implements ComplaintRepository {
     id: string,
     status: ComplaintStatus,
     detail?: string,
+    adminToken?: string,
   ): Promise<ComplaintRecord> {
+    if (!adminToken) {
+      throw new Error('Demonstration admin token is required.')
+    }
     await apiFetch(
       `/api/v1/admin/complaints/${encodeURIComponent(id)}/status`,
       {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
-          'x-demo-admin-token': DEMO_ADMIN_TOKEN,
+          'x-demo-admin-token': adminToken,
         },
         body: JSON.stringify({ status, detail }),
       },

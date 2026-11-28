@@ -58,10 +58,18 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Added verified assisted portal handoff, copyable/downloadable complaint summary (`ReviewPage.tsx`), location voice intents (`intentRegistry.ts`), and full `en-IN`/`kn-IN`/`hi-IN` localization.
 - [x] Verified `pnpm --filter ./backend test` (9/9 Vitest tests), `pnpm --filter ./frontend test:unit` (8/8), `pnpm test` (13/13 Playwright E2E + axe + responsive), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, and `pnpm build`.
 
+## Phase 7 — Testing, debugging, security & optimization (Completed with documented blockers)
+
+- [x] Removed hardcoded demo admin credentials from `docker-compose.yml`, `.env.example`, backend config, and frontend bundle; demo admin now disabled by default (`403 ADMIN_DISABLED`).
+- [x] Hardened `backend/src/modules/routing/routes.ts` to require `jurisdictionStatus === 'confirmed'`, refuse ambiguous multi-candidate ties, and enforce trusted official `.gov.in` domains.
+- [x] Enabled restrictive Helmet CSP headers and added `backend/tests/security.test.ts` (IDOR, magic-byte file upload, path traversal, SQLi, admin auth).
+- [x] Expanded multilingual evaluation to 100 examples (`frontend/tests/unit/multilingualEval100.test.ts`) and verified 13/13 backend tests, 9/9 frontend unit tests, 13/13 Playwright E2E/a11y/responsive tests, and `pnpm build`.
+- [x] Created `docs/QA_REPORT.md`, `docs/SECURITY_AUDIT.md`, `docs/BUG_REGISTER.md`, `docs/PERFORMANCE_REPORT.md`, `docs/VOICE_EVALUATION.md`, and `docs/KNOWN_LIMITATIONS.md`.
+- [ ] Live Docker Compose + PostgreSQL execution and real microphone manual testing (carry forward to Phase 8 on a Docker-enabled host).
+
 ## Pending milestones
 
 | Phase                           | Priority and dependency                    | Tasks and exit condition                                                            |
 | ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| 7 Testing and security          | P0, Phases 1–6                             | Run accessibility, security and end-to-end checks, then fix regressions.            |
 | 8 Docker, GitHub and deployment | P0 Compose and GitHub, P1 hosting; Phase 7 | Prove fresh-clone startup and CI. Publish after approval.                           |
 | 9 Demo and pitch                | P0, stable demo flow                       | Record a ≤3-minute demo and prepare the PDF pitch meeting the submission checklist. |

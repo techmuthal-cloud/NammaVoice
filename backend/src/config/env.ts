@@ -15,9 +15,9 @@ const envSchema = z.object({
   UPLOAD_DIR: z.string().default('./data/evidence'),
   ENABLE_DEMO_ADMIN: z
     .enum(['true', 'false'])
-    .default('true')
+    .default('false')
     .transform((v) => v === 'true'),
-  DEMO_ADMIN_TOKEN: z.string().default('nammavoice-demo-admin'),
+  DEMO_ADMIN_TOKEN: z.string().min(16).optional(),
   GEMINI_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(15000).default(6000),
@@ -32,7 +32,7 @@ export interface AppConfig {
   corsOrigin: string
   uploadDir: string
   enableDemoAdmin: boolean
-  demoAdminToken: string
+  demoAdminToken?: string
   geminiApiKey?: string
   openaiApiKey?: string
   aiTimeoutMs: number
@@ -44,8 +44,11 @@ export function loadConfig(
   const parsed = envSchema.parse(raw)
   const fallbackSecret = crypto
     .createHash('sha256')
-    .update('nammavoice-local-demo-only-secret')
+    .update('nammavoice-local-ephemeral-session-key')
     .digest('hex')
+
+  const demoAdminToken = parsed.DEMO_ADMIN_TOKEN?.trim() || undefined
+  const enableDemoAdmin = parsed.ENABLE_DEMO_ADMIN && Boolean(demoAdminToken)
 
   return {
     nodeEnv: parsed.NODE_ENV,
@@ -55,8 +58,8 @@ export function loadConfig(
     sessionSecret: parsed.SESSION_SECRET ?? fallbackSecret,
     corsOrigin: parsed.CORS_ORIGIN,
     uploadDir: parsed.UPLOAD_DIR,
-    enableDemoAdmin: parsed.ENABLE_DEMO_ADMIN,
-    demoAdminToken: parsed.DEMO_ADMIN_TOKEN,
+    enableDemoAdmin,
+    demoAdminToken,
     geminiApiKey: parsed.GEMINI_API_KEY?.trim() || undefined,
     openaiApiKey: parsed.OPENAI_API_KEY?.trim() || undefined,
     aiTimeoutMs: parsed.AI_TIMEOUT_MS,

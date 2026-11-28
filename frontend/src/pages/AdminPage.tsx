@@ -18,10 +18,6 @@ const adminAllowedStatuses: ComplaintStatus[] = [
   'resolved',
 ]
 
-const DEMO_ADMIN_TOKEN =
-  (import.meta.env.VITE_DEMO_ADMIN_TOKEN as string | undefined) ??
-  'nammavoice-demo-admin'
-
 interface AdminComplaintItem {
   id: string
   reference: string
@@ -36,6 +32,7 @@ interface AdminComplaintItem {
 
 export function AdminPage() {
   const { locale } = useLanguage()
+  const [adminToken, setAdminToken] = useState('')
   const [complaints, setComplaints] = useState<AdminComplaintItem[]>([])
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null)
   const [search, setSearch] = useState('')
@@ -43,6 +40,9 @@ export function AdminPage() {
   const [error, setError] = useState<string | null>(null)
 
   const fetchAdminSnapshot = useCallback(async () => {
+    if (!adminToken.trim()) {
+      return { complaints: [], analytics: null }
+    }
     const params = new URLSearchParams()
     if (statusFilter !== 'all') params.set('status', statusFilter)
     if (search.trim()) params.set('search', search.trim())
@@ -50,12 +50,12 @@ export function AdminPage() {
     const [listRes, analyticsRes] = await Promise.all([
       apiFetch<{ complaints: AdminComplaintItem[] }>(
         `/api/v1/admin/complaints?${params.toString()}`,
-        { headers: { 'x-demo-admin-token': DEMO_ADMIN_TOKEN } },
+        { headers: { 'x-demo-admin-token': adminToken.trim() } },
         false,
       ),
       apiFetch<{ analytics: AdminAnalytics }>(
         '/api/v1/admin/analytics',
-        { headers: { 'x-demo-admin-token': DEMO_ADMIN_TOKEN } },
+        { headers: { 'x-demo-admin-token': adminToken.trim() } },
         false,
       ),
     ])
@@ -63,7 +63,7 @@ export function AdminPage() {
       complaints: listRes.complaints,
       analytics: analyticsRes.analytics,
     }
-  }, [search, statusFilter])
+  }, [adminToken, search, statusFilter])
 
   useEffect(() => {
     let active = true
@@ -96,7 +96,7 @@ export function AdminPage() {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
-            'x-demo-admin-token': DEMO_ADMIN_TOKEN,
+            'x-demo-admin-token': adminToken.trim(),
           },
           body: JSON.stringify({ status }),
         },
@@ -120,10 +120,19 @@ export function AdminPage() {
       </PageHeader>
 
       <Alert tone="warning" title="Demonstration environment only">
-        This dashboard has no production authorization. Status updates are
-        recorded as demonstration actions and do not represent official
-        government actions.
+        Demonstration admin is disabled by default. Enter a local operator token
+        (configured via server environment) to inspect demo records.
       </Alert>
+
+      <Card className="p-4">
+        <Input
+          label="Demonstration admin token"
+          type="password"
+          value={adminToken}
+          onChange={(e) => setAdminToken(e.target.value)}
+          placeholder="Enter local DEMO_ADMIN_TOKEN"
+        />
+      </Card>
 
       {error && (
         <Alert tone="error" title="Admin API notice">

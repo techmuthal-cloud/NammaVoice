@@ -22,7 +22,7 @@ const allowedTransitions: Record<ComplaintStatus, ComplaintStatus[]> = {
 
 function buildAdminGuard(config: AppConfig) {
   return async function requireDemoAdmin(request: FastifyRequest) {
-    if (!config.enableDemoAdmin) {
+    if (!config.enableDemoAdmin || !config.demoAdminToken) {
       throw new AppError(
         403,
         'ADMIN_DISABLED',
@@ -30,7 +30,7 @@ function buildAdminGuard(config: AppConfig) {
       )
     }
     const token = request.headers['x-demo-admin-token']
-    if (token !== config.demoAdminToken) {
+    if (typeof token !== 'string' || token !== config.demoAdminToken) {
       throw new AppError(
         401,
         'ADMIN_UNAUTHORIZED',

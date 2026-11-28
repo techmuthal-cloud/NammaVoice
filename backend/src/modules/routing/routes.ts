@@ -22,15 +22,33 @@ interface AuthorityRow {
   notes: string | null
 }
 
-export function isSafeHttpsUrl(url: string | null | undefined): url is string {
+const TRUSTED_OFFICIAL_HOSTS = new Set([
+  'bbmp.gov.in',
+  'bwssb.karnataka.gov.in',
+  'bescom.karnataka.gov.in',
+  'mysurucity.mrc.gov.in',
+  'cescmysore.karnataka.gov.in',
+])
+
+export function isSafeOfficialPortalUrl(
+  url: string | null | undefined,
+): url is string {
   if (!url) return false
   try {
     const parsed = new URL(url)
-    return parsed.protocol === 'https:'
+    if (parsed.protocol !== 'https:') return false
+    const host = parsed.hostname.toLowerCase()
+    return (
+      TRUSTED_OFFICIAL_HOSTS.has(host) ||
+      host.endsWith('.gov.in') ||
+      host.endsWith('.karnataka.gov.in')
+    )
   } catch {
     return false
   }
 }
+
+export const isSafeHttpsUrl = isSafeOfficialPortalUrl
 
 export function normalizeCityName(raw?: string | null): string | null {
   if (!raw) return null
@@ -56,7 +74,9 @@ export function normalizeStateName(raw?: string | null): string | null {
 }
 
 function mapAuthority(row: AuthorityRow): AuthorityRecord {
-  const safeUrl = isSafeHttpsUrl(row.portal_url) ? row.portal_url : null
+  const safeUrl = isSafeOfficialPortalUrl(row.portal_url)
+    ? row.portal_url
+    : null
   return {
     id: row.id,
     name: row.name,
@@ -65,7 +85,7 @@ function mapAuthority(row: AuthorityRow): AuthorityRecord {
     city: row.city,
     state: row.state,
     portalUrl: safeUrl,
-    officialWebsite: isSafeHttpsUrl(row.official_website)
+    officialWebsite: isSafeOfficialPortalUrl(row.official_website)
       ? row.official_website
       : safeUrl,
     verificationSource: row.verification_source,
@@ -104,27 +124,29 @@ export function registerRoutingRoutes(app: FastifyInstance, db: Database) {
     const city = normalizeCityName(parsed.data.city)
     const state = normalizeStateName(parsed.data.state)
 
-    // Fix: Never match city-specific verified rules when city or state is missing!
-    if (!city || !state) {
+    // Require both city/state AND confirmed jurisdiction for verified assisted routing
+    if (!city || !state || jurisdictionStatus !== 'confirmed') {
       const resolution: RoutingResolution = {
         category,
         submissionMode: 'internal',
         verified: false,
-        jurisdictionStatus: 'unknown',
+        jurisdictionStatus,
         authority: null,
         candidates: [],
         safePortalUrl: null,
         reason:
-          'City and state must be established before recommending a verified authority. Using internal NammaVoice tracking.',
+          'Confirmed city and state jurisdiction is required before recommending a verified authority. Using internal NammaVoice tracking.',
       }
       return { routing: resolution }
     }
 
-    // Strict exact city + state match first
     const exactRes = await db.query<
-      AuthorityRow & { rule_submission_mode: 'internal' | 'assisted' }
+      AuthorityRow & {
+        rule_submission_mode: 'internal' | 'assisted' | 'official'
+        priority: number
+      }
     >(
-      `SELECT a.*, r.submission_mode AS rule_submission_mode
+      `SELECT a.*, r.submission_mode AS rule_submission_mode, r.priority
        FROM routing_rules r
        JOIN authorities a ON a.id = r.authority_id
        WHERE r.category_id = $1
@@ -134,10 +156,7 @@ export function registerRoutingRoutes(app: FastifyInstance, db: Database) {
       [category, city, state],
     )
 
-    const candidates = exactRes.rows.map(mapAuthority)
-    const primary = candidates[0] ?? null
-
-    if (!primary) {
+    if (exactRes.rows.length === 0) {
       const resolution: RoutingResolution = {
         category,
         submissionMode: 'internal',
@@ -151,10 +170,33 @@ export function registerRoutingRoutes(app: FastifyInstance, db: Database) {
       return { routing: resolution }
     }
 
+    const topPriority = exactRes.rows[0]!.priority
+    const topTied = exactRes.rows.filter((r) => r.priority === topPriority)
+    const candidates = exactRes.rows.map(mapAuthority)
+
+    // Ambiguous multiple equally plausible candidates -> do not guess; return internal tracking
+    if (topTied.length > 1) {
+      const resolution: RoutingResolution = {
+        category,
+        submissionMode: 'internal',
+        verified: false,
+        jurisdictionStatus,
+        authority: null,
+        candidates,
+        safePortalUrl: null,
+        reason: `Multiple plausible authorities matched for ${category} in ${city}, ${state}. Using internal tracking until jurisdiction is clarified.`,
+      }
+      return { routing: resolution }
+    }
+
+    const primaryRow = exactRes.rows[0]!
+    const primary = candidates[0]!
+    const configuredMode =
+      primaryRow.rule_submission_mode === 'assisted' ? 'assisted' : 'internal'
     const verified =
+      configuredMode === 'assisted' &&
       primary.verificationStatus === 'verified_portal' &&
-      isSafeHttpsUrl(primary.portalUrl) &&
-      jurisdictionStatus !== 'unknown'
+      isSafeOfficialPortalUrl(primary.portalUrl)
 
     const resolution: RoutingResolution = {
       category,
@@ -165,10 +207,8 @@ export function registerRoutingRoutes(app: FastifyInstance, db: Database) {
       candidates,
       safePortalUrl: verified ? primary.portalUrl : null,
       reason: verified
-        ? candidates.length > 1
-          ? `Matched ${candidates.length} candidate authorities for ${city}, ${state}; showing highest-priority verified portal for assisted submission.`
-          : `Matched verified portal for ${city}, ${state} (${primary.name}) for assisted citizen submission.`
-        : 'Jurisdiction is not confirmed or authority portal is unverified; using internal tracking.',
+        ? `Matched verified portal for ${city}, ${state} (${primary.name}) for assisted citizen submission.`
+        : 'Authority portal is unverified or configured for internal tracking only.',
     }
     return { routing: resolution }
   })

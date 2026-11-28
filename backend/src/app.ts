@@ -27,7 +27,16 @@ export async function buildApp(
   })
 
   await app.register(helmet, {
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'"],
+        connectSrc: ["'self'", 'https://tile.openstreetmap.org'],
+        workerSrc: ["'self'", 'blob:'],
+      },
+    },
   })
 
   await app.register(cors, {

@@ -305,7 +305,7 @@ export function registerLocationRoutes(
   )
 
   app.get('/api/v1/admin/map', async (request) => {
-    if (!config.enableDemoAdmin) {
+    if (!config.enableDemoAdmin || !config.demoAdminToken) {
       throw new AppError(403, 'ADMIN_DISABLED', 'Demo admin is disabled.')
     }
     if (request.headers['x-demo-admin-token'] !== config.demoAdminToken) {

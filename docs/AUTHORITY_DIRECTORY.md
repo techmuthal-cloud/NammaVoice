@@ -19,6 +19,7 @@ NammaVoice prioritizes **Bengaluru** and **Mysuru** (Karnataka) for verified ass
 
 ## Limitations
 
+- **Root municipal domains**: Several URLs (`https://bbmp.gov.in`, `https://mysurucity.mrc.gov.in`) are official municipal homepages rather than deep-linked grievance forms; citizens must navigate to the grievance section on the portal.
 - **Assisted submission only**: Opening an official portal prepares a copyable/downloadable complaint summary; it does **not** automatically submit forms or bypass CAPTCHAs.
 - **Direct government API integration**: Disabled unless authorized official API credentials are configured.
 - **Unsupported jurisdictions**: Any city/state outside verified mappings or with `jurisdictionStatus = 'unknown'` routes to internal NammaVoice tracking (`submissionMode = 'internal'`).
