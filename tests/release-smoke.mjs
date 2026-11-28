@@ -1,3 +1,4 @@
+/* global process, fetch, console */
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 
@@ -9,12 +10,15 @@ async function main() {
 
   if (verifyIndex !== -1) {
     const raw = await fs.readFile(stateFile, 'utf8')
-    const saved = JSON.parse(raw) as { complaintId: string; cookie: string }
-    const res = await fetch(`${BASE_URL}/api/v1/complaints/${saved.complaintId}`, {
-      headers: { cookie: saved.cookie },
-    })
+    const saved = JSON.parse(raw)
+    const res = await fetch(
+      `${BASE_URL}/api/v1/complaints/${saved.complaintId}`,
+      {
+        headers: { cookie: saved.cookie },
+      },
+    )
     assert.equal(res.status, 200, 'Persisted complaint must survive restart')
-    const data = (await res.json()) as { complaint: { id: string } }
+    const data = await res.json()
     assert.equal(data.complaint.id, saved.complaintId)
     console.log('PERSISTENCE_VERIFIED:', saved.complaintId)
     return
@@ -25,7 +29,10 @@ async function main() {
     const res = await fetch(`${BASE_URL}${route}`)
     assert.equal(res.status, 200, `Expected 200 on ${route}`)
     const html = await res.text()
-    assert.ok(html.includes('NammaVoice'), `Expected NammaVoice HTML on ${route}`)
+    assert.ok(
+      html.includes('NammaVoice'),
+      `Expected NammaVoice HTML on ${route}`,
+    )
   }
 
   // 2. Health & PostgreSQL readiness via Nginx reverse proxy
@@ -33,19 +40,19 @@ async function main() {
   assert.equal(health.status, 200)
   const ready = await fetch(`${BASE_URL}/api/v1/ready`)
   assert.equal(ready.status, 200)
-  const readyJson = (await ready.json()) as { database: string }
+  const readyJson = await ready.json()
   assert.equal(readyJson.database, 'connected')
 
   // 3. Seeded categories
   const cats = await fetch(`${BASE_URL}/api/v1/categories`)
   assert.equal(cats.status, 200)
-  const catsJson = (await cats.json()) as { categories: unknown[] }
+  const catsJson = await cats.json()
   assert.equal(catsJson.categories.length, 10)
 
   // 4. Guest session A
   const sessA = await fetch(`${BASE_URL}/api/v1/session`, { method: 'POST' })
   assert.equal(sessA.status, 200)
-  const cookieA = sessA.headers.get('set-cookie')?.split(';')[0] ?? ''
+  const cookieA = (sessA.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
   assert.ok(cookieA.startsWith('nv_session='))
 
   // 5. Create complaint in real PostgreSQL
@@ -54,7 +61,8 @@ async function main() {
     category: 'water',
     title: 'Smoke test water supply interruption',
     description: 'Four days without drinking water near Government School.',
-    originalTranscript: 'Four days without drinking water near Government School.',
+    originalTranscript:
+      'Four days without drinking water near Government School.',
     preferredLanguage: 'en-IN',
     reportedDuration: '4 days',
     urgency: 'high',
@@ -79,7 +87,7 @@ async function main() {
     body: JSON.stringify(payload),
   })
   assert.equal(createRes.status, 201)
-  const created = (await createRes.json()) as { complaint: { id: string } }
+  const created = await createRes.json()
   const complaintId = created.complaint.id
 
   // 6. Idempotent retry -> 200, conflict -> 409
@@ -107,7 +115,7 @@ async function main() {
 
   // 7. Cross-session isolation (Session B cannot read Session A)
   const sessB = await fetch(`${BASE_URL}/api/v1/session`, { method: 'POST' })
-  const cookieB = sessB.headers.get('set-cookie')?.split(';')[0] ?? ''
+  const cookieB = (sessB.headers.get('set-cookie') ?? '').split(';')[0] ?? ''
   const crossRes = await fetch(`${BASE_URL}/api/v1/complaints/${complaintId}`, {
     headers: { cookie: cookieB },
   })
@@ -117,7 +125,10 @@ async function main() {
   const adminRes = await fetch(`${BASE_URL}/api/v1/admin/complaints`)
   assert.equal(adminRes.status, 403)
 
-  await fs.writeFile(stateFile, JSON.stringify({ complaintId, cookie: cookieA }))
+  await fs.writeFile(
+    stateFile,
+    JSON.stringify({ complaintId, cookie: cookieA }),
+  )
   console.log('RELEASE_SMOKE_PASSED:', complaintId)
 }
 
