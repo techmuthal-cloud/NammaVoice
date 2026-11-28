@@ -1,0 +1,40 @@
+# Development milestones
+
+## Phase 0 — Initialization
+
+Plan: inspect the workspace and preserve existing files, write requirements and design, scaffold the workspace and frontend, configure Compose and Git, then record actual verification.
+
+- [x] Create all 20 required files, scaffold five workspace projects and initialize local Git on main.
+- [x] Verify standard and frozen installs, typecheck, lint, formatting and production build with Node 22.22.0 and pnpm 10.17.1. The final pnpm audit reported no known vulnerabilities.
+- [x] Verify keyless Vite and Compose on port 3000. Chromium rendered the brand and tagline at 320 px and 1440 px without browser errors or horizontal overflow. The first Docker dependency download required a local build-only proxy CA override. Standard Compose startup then passed using the build cache.
+- [ ] Recheck a fresh clone with plain Compose on a clean builder before submission (Phase 8).
+
+## Phase 1 — Design system and reusable components (14/14)
+
+- [x] Centralize the brand, semantic colour, spacing and layout tokens.
+- [x] Bundle Inter, Noto Sans Kannada and Noto Sans Devanagari and verify their browser rendering.
+- [x] Implement reusable controls, overlays, feedback and layout primitives.
+- [x] Add the full and compact NammaVoice lockups.
+- [x] Add six microphone states and simulated waveform states.
+- [x] Add editable transcripts and conversation roles.
+- [x] Add complaint cards, submission labels and data-driven status timeline.
+- [x] Add the responsive app shell with configurable navigation.
+- [x] Add location preview, local photo validation and shared locale preference with English fallback.
+- [x] Create the interactive development showcase at `/dev/components`.
+- [x] Pass 12 Playwright checks, including axe checks for default and modal states, keyboard focus, and layouts at 360, 390, 768, 1024 and 1440 px.
+- [x] Pass frozen install, typecheck, lint, formatting and production build.
+- [x] Verify keyless production Docker starts on port 3000. The root served HTTP 200 and the gallery returned 404. Registry downloads used the workspace proxy CA, followed by a standard cached Compose run.
+- [x] Update the design, acceptance criteria, and developer startup instructions.
+
+## Pending milestones
+
+| Phase                           | Priority and dependency                    | Tasks and exit condition                                                                                |
+| ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| 2 Citizen screens               | P0, Phase 1                                | Implement the ten documented views incrementally. Verify mobile/desktop and state coverage.             |
+| 3 Frontend state                | P0, Phase 2                                | Wire routing, draft state, review editing and preferences. Verify draft retention.                      |
+| 4 Backend and database          | P0, Phase 3                                | Add Fastify, migrations, ownership and status history. Verify transactional writes and retry behavior.  |
+| 5 Voice and language            | P0, Phase 4                                | Integrate capture, synthesis, extraction and localization. Verify no-key typed and deterministic flows. |
+| 6 Maps and integrations         | P0 manual fallback, P1 providers; Phase 5  | Add location selection, map and verified/assisted handoff. Verify denial and service failure paths.     |
+| 7 Testing and security          | P0, Phases 1–6                             | Run accessibility, security and end-to-end checks, then fix regressions.                                |
+| 8 Docker, GitHub and deployment | P0 Compose and GitHub, P1 hosting; Phase 7 | Prove fresh-clone startup and CI. Publish after approval.                                               |
+| 9 Demo and pitch                | P0, stable demo flow                       | Record a ≤3-minute demo and prepare the PDF pitch meeting the submission checklist.                     |

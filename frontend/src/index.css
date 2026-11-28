@@ -1,0 +1,38 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+@import './styles/components.css';
+
+body {
+  @apply bg-background font-sans text-foreground;
+  font-size: var(--body-size);
+  line-height: 1.6;
+}
+
+:lang(kn) {
+  font-family: 'Noto Sans Kannada Variable', system-ui, sans-serif;
+  line-height: 1.75;
+}
+
+:lang(hi) {
+  font-family: 'Noto Sans Devanagari Variable', system-ui, sans-serif;
+  line-height: 1.7;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

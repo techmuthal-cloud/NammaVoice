@@ -1,0 +1,59 @@
+:root {
+  --primary: #163b35;
+  --background: #f8f7f2;
+  --accent: #e8a44a;
+  --surface: #ffffff;
+  --success: #23865f;
+  --foreground: #182522;
+  --warning: #b7791f;
+  --error: #b42318;
+  --muted: #667570;
+  --muted-on-tint: #596962;
+  --border: #e0e5e0;
+  --primary-foreground: var(--surface);
+  --secondary: #e8efea;
+  --muted-surface: #f0f2ee;
+  --focus: #287266;
+  --control-border: #7c8a84;
+  --primary-hover: #234d45;
+  --primary-pressed: #0e2e29;
+  --error-hover: #941d14;
+  --error-pressed: #781711;
+  --disabled: #e8ebe7;
+  --success-surface: #e7f4eb;
+  --success-ink: #175c42;
+  --warning-surface: #fff2d9;
+  --warning-ink: #774710;
+  --error-surface: #fbece7;
+  --on-primary-muted: #cbdcd4;
+  --page-padding: clamp(1rem, 3vw, 2rem);
+  --section-spacing: 2rem;
+  --component-gap: 1rem;
+  --content-width: 80rem;
+  --radius-control: 0.75rem;
+  --radius-panel: 1.125rem;
+  --shadow-panel: 0 4px 16px rgb(22 59 53 / 5%);
+  --nav-height: 4rem;
+  --touch-target: 44px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --display-size: clamp(2rem, 5vw, 3.5rem);
+  --page-size: clamp(1.75rem, 4vw, 2.5rem);
+  --section-size: 1.375rem;
+  --body-size: 1rem;
+  --label-size: 0.875rem;
+  --caption-size: 0.8125rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --font-sans:
+    'Inter Variable', 'Noto Sans Kannada Variable',
+    'Noto Sans Devanagari Variable', system-ui, sans-serif;
+}
