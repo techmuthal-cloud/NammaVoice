@@ -30,6 +30,9 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
+      - name: Build shared workspace packages
+        run: pnpm --filter "./packages/*" build
+
       - name: Backend typecheck, build, and tests
         run: |
           pnpm --filter ./backend typecheck
