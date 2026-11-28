@@ -28,9 +28,11 @@ export function DesktopHeader({ children }: { children?: ReactNode }) {
 function Navigation({
   items,
   className,
+  onNavigate,
 }: {
   items: readonly NavigationItem[]
   className: string
+  onNavigate?: (href: string) => void
 }) {
   const { t } = useLanguage()
   return (
@@ -43,6 +45,14 @@ function Navigation({
           aria-current={
             active ? (href.startsWith('#') ? 'location' : 'page') : undefined
           }
+          onClick={
+            onNavigate && !href.startsWith('#')
+              ? (event) => {
+                  event.preventDefault()
+                  onNavigate(href)
+                }
+              : undefined
+          }
         >
           <Icon size={19} aria-hidden="true" />
           <span>{label}</span>
@@ -54,24 +64,38 @@ function Navigation({
 
 export function BottomNavigation({
   items,
+  onNavigate,
 }: {
   items: readonly NavigationItem[]
+  onNavigate?: (href: string) => void
 }) {
-  return <Navigation items={items} className="app-bottom-nav" />
+  return (
+    <Navigation
+      items={items}
+      className="app-bottom-nav"
+      onNavigate={onNavigate}
+    />
+  )
 }
 
 export function DesktopSidebar({
   items,
   children,
+  onNavigate,
 }: {
   items: readonly NavigationItem[]
   children?: ReactNode
+  onNavigate?: (href: string) => void
 }) {
   return (
     <aside className="app-sidebar">
       <NammaVoiceLogo />
       {children}
-      <Navigation items={items} className="app-side-nav" />
+      <Navigation
+        items={items}
+        className="app-side-nav"
+        onNavigate={onNavigate}
+      />
     </aside>
   )
 }
@@ -96,12 +120,14 @@ export function AppShell({
   languageControl,
   desktopHeader,
   sidebarContent,
+  onNavigate,
   children,
 }: {
   navigation: readonly NavigationItem[]
   languageControl?: ReactNode
   desktopHeader?: ReactNode
   sidebarContent?: ReactNode
+  onNavigate?: (href: string) => void
   children: ReactNode
 }) {
   const { t } = useLanguage()
@@ -111,12 +137,14 @@ export function AppShell({
         {t('skip')}
       </a>
       <MobileHeader>{languageControl}</MobileHeader>
-      <DesktopSidebar items={navigation}>{sidebarContent}</DesktopSidebar>
+      <DesktopSidebar items={navigation} onNavigate={onNavigate}>
+        {sidebarContent}
+      </DesktopSidebar>
       <div className="app-main">
         <DesktopHeader>{desktopHeader}</DesktopHeader>
         <PageContainer>{children}</PageContainer>
       </div>
-      <BottomNavigation items={navigation} />
+      <BottomNavigation items={navigation} onNavigate={onNavigate} />
     </div>
   )
 }

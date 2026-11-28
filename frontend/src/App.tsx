@@ -1,18 +1,104 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { CitizenLayout } from '@/layouts/CitizenLayout'
+import { AdminPage } from '@/pages/AdminPage'
+import { ComplaintDetailPage } from '@/pages/ComplaintDetailPage'
+import { ComplaintsPage } from '@/pages/ComplaintsPage'
+import { HomePage } from '@/pages/HomePage'
+import { LocationPage } from '@/pages/LocationPage'
+import { MapPage } from '@/pages/MapPage'
+import { ProfilePage } from '@/pages/ProfilePage'
+import { ReportPage } from '@/pages/ReportPage'
+import { ReviewPage } from '@/pages/ReviewPage'
+import { SuccessPage } from '@/pages/SuccessPage'
+import { WelcomePage } from '@/pages/WelcomePage'
+
 export default function App() {
   return (
-    <main lang="en-IN" className="grid min-h-dvh place-items-center px-6 py-12">
-      <div className="w-full max-w-lg border-l-4 border-accent pl-6 sm:pl-9">
-        <h1 className="text-4xl font-bold tracking-tight text-primary sm:text-6xl">
-          NammaVoice
-        </h1>
-        <p className="mt-4 text-xl font-medium sm:text-2xl">
-          Your Voice, Your Rights.
-        </p>
-        <p className="mt-5 max-w-sm text-base leading-relaxed">
-          A multilingual, voice-first platform for reporting civic issues in
-          India.
-        </p>
-      </div>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/welcome" element={<WelcomePage />} />
+        <Route
+          path="/"
+          element={
+            <CitizenLayout>
+              <HomePage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/report"
+          element={
+            <CitizenLayout>
+              <ReportPage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/report/location"
+          element={
+            <CitizenLayout>
+              <LocationPage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/report/review"
+          element={
+            <CitizenLayout>
+              <ReviewPage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/report/success/:id"
+          element={
+            <CitizenLayout>
+              <SuccessPage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/complaints"
+          element={
+            <CitizenLayout>
+              <ComplaintsPage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/complaints/:id"
+          element={
+            <CitizenLayout>
+              <ComplaintDetailPage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/map"
+          element={
+            <CitizenLayout>
+              <MapPage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <CitizenLayout>
+              <ProfilePage />
+            </CitizenLayout>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <CitizenLayout>
+              <AdminPage />
+            </CitizenLayout>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
   )
 }

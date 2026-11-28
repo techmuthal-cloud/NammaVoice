@@ -26,12 +26,17 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Verify keyless production Docker starts on port 3000. The root served HTTP 200 and the gallery returned 404. Registry downloads used the workspace proxy CA, followed by a standard cached Compose run.
 - [x] Update the design, acceptance criteria, and developer startup instructions.
 
+## Phase 2 & 3 — Citizen screens, local intelligence and state (Completed)
+
+- [x] Wired React Router routes (`/`, `/welcome`, `/report`, `/report/location`, `/report/review`, `/report/success/:id`, `/complaints`, `/complaints/:id`, `/map`, `/profile`, `/admin`) inside `CitizenLayout` while preserving `/dev/components` in dev mode.
+- [x] Implemented Zustand stores (`useSettingsStore`, `useDraftStore`, `useComplaintsStore`), `LocalComplaintRepository` (localStorage), and `evidenceStorage` (IndexedDB).
+- [x] Implemented browser Web Speech recognition + SpeechSynthesis hook (`useVoiceEngine`) with permission/unsupported fallbacks and deterministic local complaint classifier + conversation state machine (`complaintClassifier`, `conversationEngine`).
+- [x] Verified `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm --filter ./frontend test:unit` (6/6 Vitest tests), `pnpm build`, and `pnpm test` (13/13 Playwright tests including E2E citizen/admin flow).
+
 ## Pending milestones
 
 | Phase                           | Priority and dependency                    | Tasks and exit condition                                                                                |
 | ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| 2 Citizen screens               | P0, Phase 1                                | Implement the ten documented views incrementally. Verify mobile/desktop and state coverage.             |
-| 3 Frontend state                | P0, Phase 2                                | Wire routing, draft state, review editing and preferences. Verify draft retention.                      |
 | 4 Backend and database          | P0, Phase 3                                | Add Fastify, migrations, ownership and status history. Verify transactional writes and retry behavior.  |
 | 5 Voice and language            | P0, Phase 4                                | Integrate capture, synthesis, extraction and localization. Verify no-key typed and deterministic flows. |
 | 6 Maps and integrations         | P0 manual fallback, P1 providers; Phase 5  | Add location selection, map and verified/assisted handoff. Verify denial and service failure paths.     |
