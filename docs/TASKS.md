@@ -33,11 +33,18 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Implemented browser Web Speech recognition + SpeechSynthesis hook (`useVoiceEngine`) with permission/unsupported fallbacks and deterministic local complaint classifier + conversation state machine (`complaintClassifier`, `conversationEngine`).
 - [x] Verified `pnpm format:check`, `pnpm typecheck`, `pnpm lint`, `pnpm --filter ./frontend test:unit` (6/6 Vitest tests), `pnpm build`, and `pnpm test` (13/13 Playwright tests including E2E citizen/admin flow).
 
+## Phase 4 — Backend, database and REST API (Completed)
+
+- [x] Added shared types (`packages/shared-types`) and Zod schemas (`packages/validation`).
+- [x] Implemented Fastify backend (`backend/src/`) with `/api/v1/health`, `/api/v1/ready`, `/api/v1/session`, `/api/v1/categories`, `/api/v1/complaints`, `/api/v1/complaints/:id`, `/api/v1/complaints/:id/history`, `/api/v1/complaints/:id/evidence`, `/api/v1/authorities`, `/api/v1/routing/resolve`, `/api/v1/admin/complaints`, `/api/v1/admin/complaints/:id/status`, `/api/v1/admin/analytics`, and OpenAPI docs at `/api/v1/docs`.
+- [x] Implemented PostgreSQL SQL migrations (`backend/migrations/001_init.sql`) and idempotent seeds (`backend/seeds/001_seed.sql`) for guest sessions, complaints, categories, locations, status history, evidence, authorities, routing rules, audit logs, and notifications.
+- [x] Integrated frontend `ApiComplaintRepository` (`frontend/src/services/complaintRepository.ts`), Vite `/api` proxy, Nginx `/api/` reverse proxy, `backend/Dockerfile`, and full-stack `docker-compose.yml` (postgres, backend, frontend on port 3000).
+- [x] Verified `pnpm --filter ./backend typecheck`, `pnpm --filter ./backend test` (3/3 Vitest + `pg-mem` integration tests), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm --filter ./frontend test:unit` (5/5), `pnpm build`, and `pnpm test` (13/13 Playwright tests). Docker Compose execution remains unverified on this host (`docker` CLI not installed).
+
 ## Pending milestones
 
 | Phase                           | Priority and dependency                    | Tasks and exit condition                                                                                |
 | ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| 4 Backend and database          | P0, Phase 3                                | Add Fastify, migrations, ownership and status history. Verify transactional writes and retry behavior.  |
 | 5 Voice and language            | P0, Phase 4                                | Integrate capture, synthesis, extraction and localization. Verify no-key typed and deterministic flows. |
 | 6 Maps and integrations         | P0 manual fallback, P1 providers; Phase 5  | Add location selection, map and verified/assisted handoff. Verify denial and service failure paths.     |
 | 7 Testing and security          | P0, Phases 1–6                             | Run accessibility, security and end-to-end checks, then fix regressions.                                |

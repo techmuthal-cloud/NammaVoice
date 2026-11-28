@@ -1,0 +1,111 @@
+import cookie from '@fastify/cookie'
+import cors from '@fastify/cors'
+import helmet from '@fastify/helmet'
+import multipart from '@fastify/multipart'
+import rateLimit from '@fastify/rate-limit'
+import swagger from '@fastify/swagger'
+import swaggerUi from '@fastify/swagger-ui'
+import Fastify, { type FastifyInstance } from 'fastify'
+import type { AppConfig } from './config/env.js'
+import type { Database } from './database/client.js'
+import { registerAdminRoutes } from './modules/admin/routes.js'
+import { registerCategoryRoutes } from './modules/categories/routes.js'
+import { registerComplaintRoutes } from './modules/complaints/routes.js'
+import { registerRoutingRoutes } from './modules/routing/routes.js'
+import { registerSessionRoutes } from './modules/sessions/routes.js'
+import { AppError } from './utils/errors.js'
+
+export async function buildApp(
+  db: Database,
+  config: AppConfig,
+): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: config.nodeEnv !== 'test',
+    bodyLimit: 1024 * 1024,
+  })
+
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+  })
+
+  await app.register(cors, {
+    origin: config.corsOrigin.split(',').map((o) => o.trim()),
+    credentials: true,
+  })
+
+  await app.register(cookie)
+
+  await app.register(multipart, {
+    limits: {
+      fileSize: 5 * 1024 * 1024 + 1024,
+      files: 1,
+    },
+  })
+
+  await app.register(rateLimit, {
+    max: config.nodeEnv === 'test' ? 1000 : 120,
+    timeWindow: '1 minute',
+  })
+
+  await app.register(swagger, {
+    openapi: {
+      info: {
+        title: 'NammaVoice API',
+        version: '0.1.0',
+        description:
+          'Multilingual voice-first civic assistance REST API (hackathon prototype).',
+      },
+    },
+  })
+
+  await app.register(swaggerUi, {
+    routePrefix: '/api/v1/docs',
+  })
+
+  app.get('/api/v1/health', async () => ({
+    status: 'ok',
+    service: 'nammavoice-backend',
+  }))
+
+  app.get('/api/v1/ready', async (_request, reply) => {
+    try {
+      await db.query('SELECT 1')
+      return { status: 'ready', database: 'connected' }
+    } catch {
+      return reply.status(503).send({
+        error: {
+          code: 'DATABASE_UNAVAILABLE',
+          message: 'Database connection is not ready.',
+        },
+      })
+    }
+  })
+
+  registerSessionRoutes(app, db, config)
+  registerCategoryRoutes(app, db)
+  registerComplaintRoutes(app, db, config)
+  registerRoutingRoutes(app, db)
+  registerAdminRoutes(app, db, config)
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof AppError) {
+      return reply.status(error.statusCode).send({
+        error: {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+        },
+      })
+    }
+
+    request.log.error({ err: error }, 'Unhandled backend error')
+    return reply.status(500).send({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'An unexpected server error occurred.',
+      },
+    })
+  })
+
+  return app
+}

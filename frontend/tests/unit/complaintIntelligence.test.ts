@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it, beforeEach } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { processComplaintText } from '@/services/complaintClassifier'
-import { LocalComplaintRepository } from '@/services/complaintRepository'
 import { advanceConversation } from '@/services/conversationEngine'
 import { createEmptyDraft } from '@/store/useDraftStore'
 
@@ -70,39 +69,5 @@ describe('conversationEngine', () => {
     expect(turn.isEmergency).toBe(true)
     expect(turn.nextStep).toBe('emergency_notice')
     expect(turn.assistantReply).toContain('112')
-  })
-})
-
-describe('LocalComplaintRepository', () => {
-  beforeEach(() => {
-    localStorage.clear()
-  })
-
-  it('creates an internal record, prevents duplicate draft submission, and records status history', async () => {
-    const repo = new LocalComplaintRepository()
-    const draft = {
-      ...createEmptyDraft('en-IN'),
-      category: 'roads' as const,
-      title: 'Deep pothole',
-      description: 'Deep pothole near school',
-      originalTranscript: 'Deep pothole near school',
-      landmark: 'Government School',
-      location: {
-        mode: 'manual' as const,
-        address: 'Main Road',
-        landmark: 'Government School',
-        confirmed: true,
-      },
-    }
-
-    const first = await repo.createFromDraft(draft)
-    const duplicate = await repo.createFromDraft(draft)
-    expect(first.id).toBe(duplicate.id)
-    expect(first.submissionMode).toBe('internal')
-    expect(first.reference).toMatch(/^NV-/)
-
-    const updated = await repo.updateStatus(first.id, 'inProgress')
-    expect(updated.status).toBe('inProgress')
-    expect(updated.statusHistory).toHaveLength(3)
   })
 })

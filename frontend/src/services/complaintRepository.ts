@@ -1,5 +1,7 @@
 import type { ComplaintStatus } from '@/components/complaints/status'
 import type { ComplaintDraft, ComplaintRecord } from '@/types/complaint'
+import { apiFetch, ensureGuestSession } from './api/apiClient'
+import { loadEvidenceFile } from './evidenceStorage'
 
 export interface ComplaintRepository {
   list(): Promise<ComplaintRecord[]>
@@ -12,41 +14,29 @@ export interface ComplaintRepository {
   ): Promise<ComplaintRecord>
 }
 
-const STORAGE_KEY = 'nammavoice:complaints:v1'
+const DEMO_ADMIN_TOKEN =
+  (import.meta.env.VITE_DEMO_ADMIN_TOKEN as string | undefined) ??
+  'nammavoice-demo-admin'
 
-function readRecords(): ComplaintRecord[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as ComplaintRecord[]) : []
-  } catch {
-    return []
-  }
-}
-
-function writeRecords(records: ComplaintRecord[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(records))
-}
-
-function generateReference(existingCount: number): string {
-  const year = new Date().getFullYear()
-  const seq = String(existingCount + 1).padStart(4, '0')
-  const suffix = Math.random().toString(36).slice(2, 5).toUpperCase()
-  return `NV-${year}-${seq}-${suffix}`
-}
-
-export class LocalComplaintRepository implements ComplaintRepository {
+export class ApiComplaintRepository implements ComplaintRepository {
   async list(): Promise<ComplaintRecord[]> {
-    return readRecords().sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    await ensureGuestSession()
+    const data = await apiFetch<{ complaints: ComplaintRecord[] }>(
+      '/api/v1/complaints',
     )
+    return data.complaints
   }
 
   async getById(id: string): Promise<ComplaintRecord | null> {
-    const records = readRecords()
-    return records.find((r) => r.id === id || r.reference === id) ?? null
+    await ensureGuestSession()
+    try {
+      const data = await apiFetch<{ complaint: ComplaintRecord }>(
+        `/api/v1/complaints/${encodeURIComponent(id)}`,
+      )
+      return data.complaint
+    } catch {
+      return null
+    }
   }
 
   async createFromDraft(draft: ComplaintDraft): Promise<ComplaintRecord> {
@@ -59,21 +49,8 @@ export class LocalComplaintRepository implements ComplaintRepository {
       throw new Error('Location must be confirmed before creating a record.')
     }
 
-    const records = readRecords()
-    const duplicate = records.find((r) => r.draftId === draft.id)
-    if (duplicate) {
-      return duplicate
-    }
-
-    const now = new Date().toISOString()
-    const id =
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `nv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-
-    const record: ComplaintRecord = {
-      id,
-      reference: generateReference(records.length),
+    await ensureGuestSession()
+    const payload = {
       draftId: draft.id,
       category: draft.category,
       title: draft.title.trim(),
@@ -86,30 +63,41 @@ export class LocalComplaintRepository implements ComplaintRepository {
         ...draft.location,
         landmark: draft.location.landmark.trim() || draft.landmark.trim(),
       },
-      evidence: draft.evidence,
-      status: 'tracking',
-      submissionMode: 'internal',
-      statusHistory: [
-        {
-          id: `${id}-created`,
-          status: 'created',
-          timestamp: now,
-          detail: 'Draft confirmed by citizen.',
-        },
-        {
-          id: `${id}-tracking`,
-          status: 'tracking',
-          timestamp: now,
-          detail:
-            'Stored locally as an internal NammaVoice tracking record. Not automatically submitted to a government portal.',
-        },
-      ],
-      createdAt: now,
-      updatedAt: now,
     }
 
-    writeRecords([record, ...records])
-    return record
+    const res = await apiFetch<{ complaint: ComplaintRecord }>(
+      '/api/v1/complaints',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': draft.id,
+        },
+        body: JSON.stringify(payload),
+      },
+    )
+
+    if (draft.evidence?.id) {
+      const file = await loadEvidenceFile(draft.evidence.id)
+      if (file) {
+        const form = new FormData()
+        form.append('file', file)
+        try {
+          await fetch(
+            `/api/v1/complaints/${encodeURIComponent(res.complaint.id)}/evidence`,
+            {
+              method: 'POST',
+              credentials: 'include',
+              body: form,
+            },
+          )
+        } catch {
+          // Evidence upload failure does not roll back the created complaint
+        }
+      }
+    }
+
+    return res.complaint
   }
 
   async updateStatus(
@@ -117,33 +105,25 @@ export class LocalComplaintRepository implements ComplaintRepository {
     status: ComplaintStatus,
     detail?: string,
   ): Promise<ComplaintRecord> {
-    const records = readRecords()
-    const index = records.findIndex((r) => r.id === id)
-    const existing = records[index]
-    if (index === -1 || !existing) {
-      throw new Error('Complaint record not found.')
-    }
-    const now = new Date().toISOString()
-    const updated: ComplaintRecord = {
-      ...existing,
-      status,
-      updatedAt: now,
-      statusHistory: [
-        ...existing.statusHistory,
-        {
-          id: `${existing.id}-${Date.now()}`,
-          status,
-          timestamp: now,
-          detail: detail?.trim() || 'Updated in demonstration admin view.',
+    await apiFetch(
+      `/api/v1/admin/complaints/${encodeURIComponent(id)}/status`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-demo-admin-token': DEMO_ADMIN_TOKEN,
         },
-      ],
+        body: JSON.stringify({ status, detail }),
+      },
+      false,
+    )
+    const updated = await this.getById(id)
+    if (!updated) {
+      throw new Error('Complaint updated but could not be reloaded.')
     }
-    const next = [...records]
-    next[index] = updated
-    writeRecords(next)
     return updated
   }
 }
 
 export const complaintRepository: ComplaintRepository =
-  new LocalComplaintRepository()
+  new ApiComplaintRepository()

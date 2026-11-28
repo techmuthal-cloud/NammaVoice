@@ -1,7 +1,53 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nammavoice
+      POSTGRES_USER: nammavoice
+      POSTGRES_PASSWORD: nammavoice
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nammavoice -d nammavoice']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: '4000'
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://nammavoice:nammavoice@postgres:5432/nammavoice
+      CORS_ORIGIN: http://localhost:3000
+      UPLOAD_DIR: /app/backend/data/evidence
+      ENABLE_DEMO_ADMIN: 'true'
+      DEMO_ADMIN_TOKEN: nammavoice-demo-admin
+    volumes:
+      - evidence_data:/app/backend/data/evidence
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'wget -qO- http://localhost:4000/api/v1/health || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
     ports:
       - '3000:3000'
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pg_data:
+  evidence_data:

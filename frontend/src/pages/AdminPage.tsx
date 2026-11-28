@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import type { AdminAnalytics } from '@nammavoice/shared-types'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { StatusBadge } from '@/components/complaints/StatusBadge'
 import {
@@ -8,7 +9,7 @@ import {
 import { Alert, Card, EmptyState, PageHeader } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Fields'
 import { useLanguage } from '@/i18n/language'
-import { useComplaintsStore } from '@/store/useComplaintsStore'
+import { apiFetch } from '@/services/api/apiClient'
 
 const adminAllowedStatuses: ComplaintStatus[] = [
   'tracking',
@@ -17,80 +18,147 @@ const adminAllowedStatuses: ComplaintStatus[] = [
   'resolved',
 ]
 
+const DEMO_ADMIN_TOKEN =
+  (import.meta.env.VITE_DEMO_ADMIN_TOKEN as string | undefined) ??
+  'nammavoice-demo-admin'
+
+interface AdminComplaintItem {
+  id: string
+  reference: string
+  category: string
+  title: string
+  status: ComplaintStatus
+  submissionMode: string
+  urgency: string
+  location: string
+  createdAt: string
+}
+
 export function AdminPage() {
   const { locale } = useLanguage()
-  const { complaints, loadComplaints, updateComplaintStatus } =
-    useComplaintsStore()
+  const [complaints, setComplaints] = useState<AdminComplaintItem[]>([])
+  const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchAdminSnapshot = useCallback(async () => {
+    const params = new URLSearchParams()
+    if (statusFilter !== 'all') params.set('status', statusFilter)
+    if (search.trim()) params.set('search', search.trim())
+
+    const [listRes, analyticsRes] = await Promise.all([
+      apiFetch<{ complaints: AdminComplaintItem[] }>(
+        `/api/v1/admin/complaints?${params.toString()}`,
+        { headers: { 'x-demo-admin-token': DEMO_ADMIN_TOKEN } },
+        false,
+      ),
+      apiFetch<{ analytics: AdminAnalytics }>(
+        '/api/v1/admin/analytics',
+        { headers: { 'x-demo-admin-token': DEMO_ADMIN_TOKEN } },
+        false,
+      ),
+    ])
+    return {
+      complaints: listRes.complaints,
+      analytics: analyticsRes.analytics,
+    }
+  }, [search, statusFilter])
 
   useEffect(() => {
-    void loadComplaints()
-  }, [loadComplaints])
+    let active = true
+    void fetchAdminSnapshot()
+      .then((data) => {
+        if (!active) return
+        setComplaints(data.complaints)
+        setAnalytics(data.analytics)
+        setError(null)
+      })
+      .catch((err) => {
+        if (!active) return
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Could not load admin dashboard.',
+        )
+      })
+    return () => {
+      active = false
+    }
+  }, [fetchAdminSnapshot])
 
-  const stats = useMemo(() => {
-    const total = complaints.length
-    const resolved = complaints.filter((c) => c.status === 'resolved').length
-    const open = total - resolved
-    const byCategory = complaints.reduce<Record<string, number>>((acc, c) => {
-      acc[c.category] = (acc[c.category] ?? 0) + 1
-      return acc
-    }, {})
-    return { total, open, resolved, byCategory }
-  }, [complaints])
-
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    return complaints.filter((item) => {
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false
-      if (!query) return true
-      return (
-        item.reference.toLowerCase().includes(query) ||
-        item.title.toLowerCase().includes(query) ||
-        item.category.toLowerCase().includes(query) ||
-        item.location.landmark.toLowerCase().includes(query) ||
-        item.location.address.toLowerCase().includes(query)
+  const handleStatusChange = async (id: string, status: ComplaintStatus) => {
+    setError(null)
+    try {
+      await apiFetch(
+        `/api/v1/admin/complaints/${encodeURIComponent(id)}/status`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-demo-admin-token': DEMO_ADMIN_TOKEN,
+          },
+          body: JSON.stringify({ status }),
+        },
+        false,
       )
-    })
-  }, [complaints, search, statusFilter])
+      const data = await fetchAdminSnapshot()
+      setComplaints(data.complaints)
+      setAnalytics(data.analytics)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update status.')
+    }
+  }
 
   return (
     <div lang={locale} className="mx-auto max-w-4xl space-y-6">
       <PageHeader title="Demonstration Admin Dashboard">
         <p>
-          Local-only demonstration view using complaints created on this device.
+          Database-backed demonstration view using PostgreSQL records (not
+          authorized for production).
         </p>
       </PageHeader>
 
       <Alert tone="warning" title="Demonstration environment only">
         This dashboard has no production authorization. Status updates are
-        stored locally and do not represent official government actions.
+        recorded as demonstration actions and do not represent official
+        government actions.
       </Alert>
+
+      {error && (
+        <Alert tone="error" title="Admin API notice">
+          {error}
+        </Alert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-xs text-muted">Total complaints</p>
-          <p className="mt-1 text-2xl font-bold text-primary">{stats.total}</p>
+          <p className="mt-1 text-2xl font-bold text-primary">
+            {analytics?.totalComplaints ?? 0}
+          </p>
         </Card>
         <Card className="p-4">
           <p className="text-xs text-muted">Open complaints</p>
-          <p className="mt-1 text-2xl font-bold text-primary">{stats.open}</p>
+          <p className="mt-1 text-2xl font-bold text-primary">
+            {analytics?.openComplaints ?? 0}
+          </p>
         </Card>
         <Card className="p-4">
           <p className="text-xs text-muted">Resolved complaints</p>
           <p className="mt-1 text-2xl font-bold text-success">
-            {stats.resolved}
+            {analytics?.resolvedComplaints ?? 0}
           </p>
         </Card>
       </div>
 
-      {Object.keys(stats.byCategory).length > 0 && (
+      {analytics && Object.keys(analytics.byCategory).length > 0 && (
         <Card className="space-y-2 p-4">
           <h2 className="text-sm font-semibold text-primary">
             Category distribution
           </h2>
           <div className="flex flex-wrap gap-3 text-sm">
-            {Object.entries(stats.byCategory).map(([cat, count]) => (
+            {Object.entries(analytics.byCategory).map(([cat, count]) => (
               <span
                 key={cat}
                 className="rounded-lg border border-border px-3 py-1"
@@ -107,7 +175,7 @@ export function AdminPage() {
           label="Search complaints"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Reference, title, category, or landmark"
+          placeholder="Reference, title, or landmark"
         />
         <Select
           label="Filter by status"
@@ -123,13 +191,13 @@ export function AdminPage() {
         </Select>
       </div>
 
-      {filtered.length === 0 ? (
+      {complaints.length === 0 ? (
         <EmptyState title="No matching complaints">
           <p>Create a complaint in the citizen flow to manage it here.</p>
         </EmptyState>
       ) : (
         <div className="space-y-3">
-          {filtered.map((item) => (
+          {complaints.map((item) => (
             <Card key={item.id} className="space-y-3 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -140,8 +208,7 @@ export function AdminPage() {
                     {item.reference} · {item.title}
                   </Link>
                   <p className="text-xs text-muted">
-                    {item.category} ·{' '}
-                    {item.location.landmark || item.location.address}
+                    {item.category} · {item.location}
                   </p>
                 </div>
                 <StatusBadge status={item.status} />
@@ -152,7 +219,7 @@ export function AdminPage() {
                   label={`Update status for ${item.reference}`}
                   value={item.status}
                   onChange={(e) =>
-                    void updateComplaintStatus(
+                    void handleStatusChange(
                       item.id,
                       e.target.value as ComplaintStatus,
                     )
