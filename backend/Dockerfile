@@ -14,7 +14,8 @@ RUN pnpm install --frozen-lockfile --filter @nammavoice/backend...
 COPY packages ./packages
 COPY backend ./backend
 
-RUN pnpm --filter @nammavoice/backend build
+RUN pnpm --filter "./packages/*" build && \
+    pnpm --filter @nammavoice/backend build
 
 FROM node:22-alpine AS runner
 WORKDIR /app/backend

@@ -173,7 +173,11 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.19.1)(jsdom@31.0.1)(vite@7.3.7(@types/node@22.19.1)(jiti@2.7.0)(lightningcss@1.30.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  packages/shared-types: {}
+  packages/shared-types:
+    devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
 
   packages/validation:
     dependencies:
@@ -183,6 +187,10 @@ importers:
       zod:
         specifier: ^3.25.67
         version: 3.25.76
+    devDependencies:
+      typescript:
+        specifier: ^5.8.3
+        version: 5.9.3
 
 packages:
 

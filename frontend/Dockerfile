@@ -13,7 +13,8 @@ RUN corepack enable && corepack prepare pnpm@10.17.1 --activate && \
 COPY packages/ packages/
 COPY frontend/ frontend/
 
-RUN pnpm --filter @nammavoice/frontend build
+RUN pnpm --filter "./packages/*" build && \
+    pnpm --filter @nammavoice/frontend build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine
 COPY --chmod=644 frontend/nginx.conf /etc/nginx/conf.d/default.conf

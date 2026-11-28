@@ -73,7 +73,7 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Added `frontend` healthcheck to `docker-compose.yml` and created `tests/release-smoke.mjs` for real PostgreSQL + Nginx + Fastify persistence verification.
 - [x] Created `.github/workflows/ci.yml` with `quality-and-tests` and `docker-release-smoke` jobs on `ubuntu-latest`.
 - [x] Updated `README.md`, `docs/CI_CD.md`, `docs/MANUAL_VOICE_TEST.md`, and `docs/HACKATHON_SUBMISSION_CHECKLIST.md`.
-- [ ] Observe GitHub Actions CI + Docker Compose run on `main` and record run URL/status.
+- [ ] Observe GitHub Actions CI + Docker Compose run on `main` (`46164931485` passed `quality-and-tests`; `docker-release-smoke` failed on `.ts` package exports and is fixed for the next CI run — see `docs/PHASE8_REPORT.md`).
 
 ## Pending milestones
 
