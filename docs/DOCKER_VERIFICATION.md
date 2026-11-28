@@ -8,8 +8,8 @@
 
 ## Verification Results
 
-- **GitHub Actions (`ubuntu-latest`) — Run [`46166566814`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46166566814) (commit `32e0904`)**: **PASSED**
+- **GitHub Actions (`ubuntu-latest`) — Run [`46167287254`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46167287254) (commit `0bbffa6f8413d63e918bb9e75fbe973de47bbf88`)**: **PASSED**
   - Keyless `docker compose up --build -d` succeeded without `.env` or API keys.
   - Real PostgreSQL 16 initialized, ran `001_init.sql` + `002_phase6_locations_authorities.sql`, and seeded categories/authorities.
   - `tests/release-smoke.mjs` verified SPA routes, `/api/v1/ready`, guest session ownership, idempotency (`200`/`409`), disabled demo admin (`403`), and persistence across `docker compose restart`.
-- **Local Windows Host**: `docker` and `psql` are not installed locally; Docker verification was executed via GitHub Actions Linux runner.
+- **Local Windows Host**: `docker` and `psql` are not installed locally; full Docker verification was executed via the GitHub Actions Linux runner.

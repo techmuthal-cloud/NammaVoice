@@ -1,21 +1,16 @@
-# Known Limitations & Release Checklist (Phase 7)
+# Known Limitations & Release Checklist
 
-## Known Limitations
+## Genuine Product Limitations
 
-1. **Docker & Live PostgreSQL**: Verified on GitHub Actions `ubuntu-latest` ([Run 46166566814](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46166566814)); `docker` and `psql` are not installed on the local Windows development machine.
-2. **Real Microphone & BHASHINI**: Browser Web Speech API accuracy in noisy environments is unverified; BHASHINI is not configured without credentials.
-3. **Government Portal Handoff**: Official URLs in `docs/AUTHORITY_DIRECTORY.md` are municipal root domains (`bbmp.gov.in`, `mysurucity.mrc.gov.in`, etc.) for assisted handoff; direct government API submission is disabled.
-4. **Demo Admin**: Disabled by default; requires server-side `ENABLE_DEMO_ADMIN=true` and `DEMO_ADMIN_TOKEN` (>= 16 chars).
+1. **Browser Speech Recognition**: Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) availability and accuracy vary by browser, OS, accent, and background noise, and may send audio to the browser vendor's speech service. Typed input remains available at all times.
+2. **Zero-Key AI & BHASHINI**: Without optional `OPENAI_API_KEY`, `GEMINI_API_KEY`, or authorized BHASHINI credentials, NammaVoice uses deterministic local multilingual extraction and browser speech APIs.
+3. **Government Portal Handoff**: Official URLs in `docs/AUTHORITY_DIRECTORY.md` are municipal root domains (`bbmp.gov.in`, `mysurucity.mrc.gov.in`, etc.) for assisted handoff; direct government API submission is disabled and no official acknowledgement numbers are fabricated.
+4. **Demo Admin**: Disabled by default (`ENABLE_DEMO_ADMIN=false`); requires explicit server-side `DEMO_ADMIN_TOKEN` (≥ 16 chars).
+5. **Local Host Tooling**: `docker` and `psql` are not installed on the local Windows machine; full Docker + PostgreSQL 16 verification was executed on GitHub Actions `ubuntu-latest` ([Run 46167287254](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46167287254)).
 
-## Phase 7 Checklist Status
+## Phase 8 Checklist Status
 
-- [x] Complete repository audit & secret scan (0 hardcoded secrets)
-- [x] Hardcoded admin credentials removed & admin disabled by default
-- [x] Jurisdiction routing & trusted official domain fixes verified
-- [x] Cross-session IDOR, API validation, and photo upload security tests passed (13/13 backend tests)
-- [x] 30-example & 100-example multilingual evaluations passed (9/9 frontend unit tests)
-- [x] Map failure, manual location fallback, network recovery & E2E tests passed (13/13 Playwright tests)
-- [x] Accessibility (`axe-core`) & responsive checks (`320px`–`1920px`) passed
-- [x] `pnpm audit` executed and findings documented
-- [ ] Real PostgreSQL + Docker Compose execution (blocked on host without Docker; carry to Phase 8)
-- [ ] Real microphone manual testing (requires physical browser + mic)
+- [x] GitHub Actions CI (`quality-and-tests` + `docker-release-smoke`) passed on clean checkout (`0bbffa6f8413d63e918bb9e75fbe973de47bbf88`)
+- [x] Real PostgreSQL 16 migrations, seeds, and container-restart persistence verified
+- [x] Keyless startup without `.env` or API keys verified
+- [x] Manual physical-microphone testing: user-reported completion (`docs/MANUAL_VOICE_TEST.md`)

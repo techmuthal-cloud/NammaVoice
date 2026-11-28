@@ -7,7 +7,7 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Create all 20 required files, scaffold five workspace projects and initialize local Git on main.
 - [x] Verify standard and frozen installs, typecheck, lint, formatting and production build with Node 22.22.0 and pnpm 10.17.1. The final pnpm audit reported no known vulnerabilities.
 - [x] Verify keyless Vite and Compose on port 3000. Chromium rendered the brand and tagline at 320 px and 1440 px without browser errors or horizontal overflow. The first Docker dependency download required a local build-only proxy CA override. Standard Compose startup then passed using the build cache.
-- [ ] Recheck a fresh clone with plain Compose on a clean builder before submission (Phase 8).
+- [x] Recheck a fresh clone with plain Compose on a clean builder before submission (verified in GitHub Actions `ubuntu-latest` clean checkout [Run `46167287254`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46167287254)).
 
 ## Phase 1 — Design system and reusable components (14/14)
 
@@ -58,23 +58,23 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Added verified assisted portal handoff, copyable/downloadable complaint summary (`ReviewPage.tsx`), location voice intents (`intentRegistry.ts`), and full `en-IN`/`kn-IN`/`hi-IN` localization.
 - [x] Verified `pnpm --filter ./backend test` (9/9 Vitest tests), `pnpm --filter ./frontend test:unit` (8/8), `pnpm test` (13/13 Playwright E2E + axe + responsive), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, and `pnpm build`.
 
-## Phase 7 — Testing, debugging, security & optimization (Completed with documented blockers)
+## Phase 7 — Testing, debugging, security & optimization (Completed)
 
 - [x] Removed hardcoded demo admin credentials from `docker-compose.yml`, `.env.example`, backend config, and frontend bundle; demo admin now disabled by default (`403 ADMIN_DISABLED`).
 - [x] Hardened `backend/src/modules/routing/routes.ts` to require `jurisdictionStatus === 'confirmed'`, refuse ambiguous multi-candidate ties, and enforce trusted official `.gov.in` domains.
 - [x] Enabled restrictive Helmet CSP headers and added `backend/tests/security.test.ts` (IDOR, magic-byte file upload, path traversal, SQLi, admin auth).
 - [x] Expanded multilingual evaluation to 100 examples (`frontend/tests/unit/multilingualEval100.test.ts`) and verified 13/13 backend tests, 9/9 frontend unit tests, 13/13 Playwright E2E/a11y/responsive tests, and `pnpm build`.
 - [x] Created `docs/QA_REPORT.md`, `docs/SECURITY_AUDIT.md`, `docs/BUG_REGISTER.md`, `docs/PERFORMANCE_REPORT.md`, `docs/VOICE_EVALUATION.md`, and `docs/KNOWN_LIMITATIONS.md`.
-- [ ] Live Docker Compose + PostgreSQL execution and real microphone manual testing (carry forward to Phase 8 on a Docker-enabled host).
+- [x] Live Docker Compose + PostgreSQL execution verified in CI ([Run `46167287254`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46167287254)); manual microphone testing reported completed by user (`docs/MANUAL_VOICE_TEST.md`).
 
-## Phase 8 — Docker, GitHub CI/CD & release engineering (Verified in CI; manual mic test pending)
+## Phase 8 — Docker, GitHub CI/CD & release engineering (Completed)
 
 - [x] Audited and fixed `frontend/Dockerfile` (added missing `COPY packages/ packages/` for workspace build) and `backend/Dockerfile` (copied `backend/node_modules`, set non-root `USER node`, writable evidence directory).
 - [x] Added `frontend` healthcheck to `docker-compose.yml` and created `tests/release-smoke.mjs` for real PostgreSQL + Nginx + Fastify persistence verification.
 - [x] Created `.github/workflows/ci.yml` with `quality-and-tests` and `docker-release-smoke` jobs on `ubuntu-latest`.
 - [x] Updated `README.md`, `docs/CI_CD.md`, `docs/MANUAL_VOICE_TEST.md`, and `docs/HACKATHON_SUBMISSION_CHECKLIST.md`.
-- [x] Verified GitHub Actions CI + Docker Compose run on `main` ([Run `46166566814`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46166566814), commit `32e0904`): both `quality-and-tests` and `docker-release-smoke` (real PostgreSQL 16 + container restart persistence) **PASSED**.
-- [ ] Manual physical-microphone verification in Chrome/Edge (`docs/MANUAL_VOICE_TEST.md`).
+- [x] Verified GitHub Actions CI + Docker Compose run on `main` ([Run `46167287254`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46167287254), commit `0bbffa6f8413d63e918bb9e75fbe973de47bbf88`): both `quality-and-tests` and `docker-release-smoke` (keyless startup, real PostgreSQL 16, container restart persistence) **PASSED**.
+- [x] Manual physical-microphone testing reported completed by user (`docs/MANUAL_VOICE_TEST.md`; per-language transcript details pending optional log entry).
 
 ## Pending milestones
 
