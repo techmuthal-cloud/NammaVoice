@@ -2,37 +2,26 @@ import { ArrowRight, RotateCcw, Send } from 'lucide-react'
 import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
-import { Alert, Badge, Card, PageHeader } from '@/components/ui/Feedback'
+import { Alert, Card, PageHeader } from '@/components/ui/Feedback'
 import { Select, Textarea } from '@/components/ui/Fields'
 import { ConversationBubble } from '@/components/voice/ConversationBubble'
-import { TranscriptPanel } from '@/components/voice/TranscriptPanel'
 import { VoiceButton } from '@/components/voice/VoiceButton'
 import { VoiceWaveform } from '@/components/voice/VoiceWaveform'
 import { useVoiceEngine } from '@/hooks/useVoiceEngine'
 import { useLanguage } from '@/i18n/language'
-import { LOCAL_PROCESSOR_LABEL } from '@/services/complaintClassifier'
+import { languageNames, type Message } from '@/i18n/messages'
+import { resolveVoiceIntent } from '@/services/intentRegistry'
+import { getVoiceCapabilities, stopSpeaking } from '@/services/voiceService'
 import { useDraftStore } from '@/store/useDraftStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { complaintCategories, type ComplaintCategory } from '@/types/complaint'
 
-const categoryLabels: Record<ComplaintCategory, string> = {
-  roads: 'Roads & potholes',
-  garbage: 'Garbage & sanitation',
-  water: 'Water supply',
-  drainage: 'Drainage',
-  electricity: 'Electricity',
-  streetlights: 'Streetlights',
-  transport: 'Public transport',
-  facilities: 'Public facilities',
-  environment: 'Environment',
-  other: 'Other',
-}
-
 export function ReportPage() {
-  const { locale } = useLanguage()
+  const { locale, setLocale, t } = useLanguage()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const voicePlaybackEnabled = useSettingsStore((s) => s.voicePlaybackEnabled)
+  const capabilities = getVoiceCapabilities()
 
   const {
     draft,
@@ -66,9 +55,47 @@ export function ReportPage() {
   const handleSend = () => {
     const text = typedInput.trim()
     if (!text) return
-    const result = submitTurn(text, locale)
+
+    const intent = resolveVoiceIntent(text)
     setTypedInput('')
-    speakResponse(result.assistantReply)
+
+    switch (intent.type) {
+      case 'stop_speaking':
+        stopSpeaking()
+        return
+      case 'change_language':
+        setLocale(intent.locale)
+        return
+      case 'change_location':
+        navigate('/report/location')
+        return
+      case 'show_complaints':
+      case 'check_status':
+        navigate('/complaints')
+        return
+      case 'read_summary':
+        if (draft.description) {
+          speakResponse(draft.description)
+        }
+        return
+      case 'confirm_complaint':
+        if (draft.location.confirmed) {
+          navigate('/report/review')
+        } else if (draft.description) {
+          navigate('/report/location')
+        }
+        return
+      case 'cancel_report':
+        resetDraft(locale)
+        return
+      case 'switch_to_text':
+        stopListening()
+        return
+      case 'complaint_input': {
+        const result = submitTurn(intent.text, locale)
+        speakResponse(result.assistantReply)
+      }
+    }
   }
 
   const canProceed =
@@ -77,105 +104,93 @@ export function ReportPage() {
 
   return (
     <div lang={locale} className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Report an issue">
-        <p>Speak or type your civic problem. Ask one detail at a time.</p>
+      <PageHeader title={t('reportTitle')}>
+        <p>{t('reportSubtitle')}</p>
       </PageHeader>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="neutral">{LOCAL_PROCESSOR_LABEL}</Badge>
-        {draft.category && (
-          <Badge tone="success">
-            Category: {categoryLabels[draft.category]}
-          </Badge>
-        )}
-      </div>
-
       {!supported && (
-        <Alert tone="warning" title="Speech recognition unavailable">
-          Your browser does not support Web Speech recognition. Please use the
-          text input below to describe your complaint.
+        <Alert tone="warning" title={t('disabled')}>
+          {capabilities.remoteAudioNotice}
         </Alert>
       )}
 
       {errorCode === 'permission-denied' && (
-        <Alert tone="error" title="Microphone permission denied">
-          Microphone access was denied. You can allow it in browser settings or
-          type your complaint below.
+        <Alert tone="error" title={t('error')}>
+          Microphone access was denied. Allow microphone access in browser
+          settings or type your complaint below.
         </Alert>
       )}
 
       {errorCode &&
         errorCode !== 'permission-denied' &&
         errorCode !== 'unsupported' && (
-          <Alert tone="warning" title="Voice capture did not complete">
+          <Alert tone="warning" title={t('error')}>
             Could not capture audio ({errorCode}). Try speaking again or type
             below.
           </Alert>
         )}
 
       {isEmergency && (
-        <Alert tone="error" title="Emergency guidance">
+        <Alert tone="error" title={t('urg_emergency')}>
           If someone is in immediate danger, call 112 (Emergency), 108
           (Ambulance), or 101 (Fire) immediately. NammaVoice is a civic tracking
           prototype, not an emergency service.
         </Alert>
       )}
 
-      <Card className="flex flex-col items-center gap-4 p-6">
-        <VoiceButton
-          state={state}
-          onStart={startListening}
-          onStop={stopListening}
-        />
-        <VoiceWaveform
-          state={
-            state === 'listening'
-              ? 'active'
-              : state === 'processing'
-                ? 'processing'
-                : 'idle'
-          }
-          label="Voice activity indicator"
-        />
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-[1fr_1.15fr]">
+        <Card className="flex flex-col items-center justify-center gap-4 p-6 text-center">
+          <VoiceButton
+            state={state}
+            onStart={startListening}
+            onStop={stopListening}
+          />
+          <VoiceWaveform
+            state={
+              state === 'listening'
+                ? 'active'
+                : state === 'processing'
+                  ? 'processing'
+                  : 'idle'
+            }
+            label={t(state)}
+          />
+          <p className="text-xs text-muted">{capabilities.remoteAudioNotice}</p>
+        </Card>
 
-      <TranscriptPanel
-        text={typedInput}
-        interim={interim}
-        lang={locale}
-        onChange={setTypedInput}
-        onRetry={() => {
-          setTypedInput('')
-        }}
-      />
-
-      <Card className="space-y-4 p-5">
-        <Textarea
-          label="Describe or edit your message"
-          value={typedInput}
-          onChange={(e) => setTypedInput(e.target.value)}
-          placeholder="Example: There is a deep pothole near the government school for 3 days."
-        />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button
-            variant="ghost"
-            onClick={() => {
-              resetDraft(locale)
-              setTypedInput('')
-            }}
-          >
-            <RotateCcw size={16} aria-hidden="true" />
-            <span>Start over</span>
-          </Button>
-          <Button onClick={handleSend} disabled={!typedInput.trim()}>
-            <Send size={16} aria-hidden="true" />
-            <span>Send message</span>
-          </Button>
-        </div>
-      </Card>
+        <Card className="space-y-4 p-5">
+          <Textarea
+            label={t('transcript')}
+            value={typedInput}
+            onChange={(e) => setTypedInput(e.target.value)}
+            placeholder={t('transcriptEmpty')}
+          />
+          {interim && (
+            <p aria-live="polite" className="text-xs text-muted">
+              {t('interim')}: {interim}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                resetDraft(locale)
+                setTypedInput('')
+              }}
+            >
+              <RotateCcw size={16} aria-hidden="true" />
+              <span>{t('startOver')}</span>
+            </Button>
+            <Button onClick={handleSend} disabled={!typedInput.trim()}>
+              <Send size={16} aria-hidden="true" />
+              <span>{t('sendMessage')}</span>
+            </Button>
+          </div>
+        </Card>
+      </div>
 
       {conversation.length > 0 && (
-        <section aria-label="Conversation history" className="space-y-3">
+        <section aria-label="Conversation" className="space-y-3">
           {conversation.map((msg) => (
             <ConversationBubble key={msg.id} role={msg.role} lang={msg.lang}>
               <p>{msg.text}</p>
@@ -186,33 +201,68 @@ export function ReportPage() {
 
       {canProceed && (
         <Card className="space-y-4 p-5">
-          <h2 className="text-lg font-semibold text-primary">
-            Extracted complaint summary
+          <h2 className="text-base font-semibold text-primary">
+            {t('extractedInfo')}
           </h2>
+
+          <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted">{t('categoryLabel')}</dt>
+              <dd className="font-medium">
+                {draft.category
+                  ? t(`cat_${draft.category}` as Message)
+                  : t('notYetConfirmed')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t('durationLabel')}</dt>
+              <dd className="font-medium">
+                {draft.reportedDuration || t('notYetConfirmed')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t('landmarkLabel')}</dt>
+              <dd className="font-medium">
+                {draft.landmark || t('notYetConfirmed')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t('detectedLangLabel')}</dt>
+              <dd className="font-medium">
+                {draft.detectedLanguageLabel || languageNames[locale]}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t('location')}</dt>
+              <dd className="font-medium">
+                {draft.location.confirmed
+                  ? t('confirmed')
+                  : t('confirmationRequired')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t('urgencyLabel')}</dt>
+              <dd className="font-medium">
+                {t(`urg_${draft.urgency}` as Message)}
+              </dd>
+            </div>
+          </dl>
+
           <Select
-            label="Category"
+            label={t('categoryLabel')}
             value={draft.category ?? 'other'}
             onChange={(e) => setCategory(e.target.value as ComplaintCategory)}
           >
             {complaintCategories.map((cat) => (
               <option key={cat} value={cat}>
-                {categoryLabels[cat]}
+                {t(`cat_${cat}` as Message)}
               </option>
             ))}
           </Select>
-          {draft.landmark && (
-            <p className="text-sm">
-              <strong>Landmark:</strong> {draft.landmark}
-            </p>
-          )}
-          {draft.reportedDuration && (
-            <p className="text-sm">
-              <strong>Reported duration:</strong> {draft.reportedDuration}
-            </p>
-          )}
+
           <div className="flex justify-end">
             <Button onClick={() => navigate('/report/location')}>
-              <span>Continue to location</span>
+              <span>{t('continueLocation')}</span>
               <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </div>

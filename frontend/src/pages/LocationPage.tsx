@@ -15,7 +15,7 @@ import {
 import { useDraftStore } from '@/store/useDraftStore'
 
 export function LocationPage() {
-  const { locale } = useLanguage()
+  const { locale, t } = useLanguage()
   const navigate = useNavigate()
   const { draft, updateLocation, confirmLocation, setEvidence } =
     useDraftStore()
@@ -123,11 +123,8 @@ export function LocationPage() {
 
   return (
     <div lang={locale} className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title="Confirm location & evidence">
-        <p>
-          Use GPS or enter a landmark and address manually. Map access is
-          optional.
-        </p>
+      <PageHeader title={t('locationTitle')}>
+        <p>{t('locationSubtitle')}</p>
       </PageHeader>
 
       <Card className="space-y-4 p-5">
@@ -138,27 +135,27 @@ export function LocationPage() {
             disabled={gpsLoading}
           >
             {gpsLoading ? (
-              <Spinner label="Detecting GPS location" />
+              <Spinner label={t('processing')} />
             ) : (
               <Crosshair size={18} aria-hidden="true" />
             )}
-            <span>Use current location</span>
+            <span>{t('useCurrentLocation')}</span>
           </Button>
           {draft.location.accuracy !== undefined && (
             <span className="text-xs text-muted">
-              Accuracy: ±{draft.location.accuracy} m
+              ±{draft.location.accuracy} m
             </span>
           )}
         </div>
 
         {gpsError && (
-          <Alert tone="warning" title="Manual location fallback">
+          <Alert tone="warning" title={t('manual')}>
             {gpsError}
           </Alert>
         )}
 
         <Input
-          label="Street, area, or address"
+          label={t('addressLabel')}
           value={draft.location.address}
           onChange={(e) =>
             updateLocation({
@@ -166,11 +163,11 @@ export function LocationPage() {
               address: e.target.value,
             })
           }
-          placeholder="Example: 4th Cross, Indiranagar, Bengaluru"
+          placeholder="4th Cross, Indiranagar, Bengaluru"
         />
 
         <Input
-          label="Nearby landmark"
+          label={t('landmarkLabel')}
           value={draft.location.landmark}
           onChange={(e) =>
             updateLocation({
@@ -178,7 +175,7 @@ export function LocationPage() {
               landmark: e.target.value,
             })
           }
-          placeholder="Example: Near Government Primary School"
+          placeholder="Government Primary School"
         />
 
         {draft.location.latitude !== undefined &&
@@ -207,10 +204,10 @@ export function LocationPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" onClick={() => navigate('/report')}>
           <ArrowLeft size={16} aria-hidden="true" />
-          <span>Back to report</span>
+          <span>{t('backToReport')}</span>
         </Button>
         <Button onClick={handleConfirm} disabled={!canConfirm}>
-          <span>Confirm location & review</span>
+          <span>{t('confirmLocationBtn')}</span>
           <ArrowRight size={16} aria-hidden="true" />
         </Button>
       </div>

@@ -14,7 +14,7 @@ import { useComplaintsStore } from '@/store/useComplaintsStore'
 import { complaintCategories } from '@/types/complaint'
 
 export function ComplaintsPage() {
-  const { locale } = useLanguage()
+  const { locale, t } = useLanguage()
   const navigate = useNavigate()
   const { complaints, loading, loadComplaints } = useComplaintsStore()
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
@@ -39,8 +39,8 @@ export function ComplaintsPage() {
   return (
     <div lang={locale} className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader title="My Complaints">
-          <p>Locally stored NammaVoice complaint records on this device.</p>
+        <PageHeader title={t('complaintsTitle')}>
+          <p>{t('complaintsSubtitle')}</p>
         </PageHeader>
         <Button variant="outline" onClick={() => navigate('/map')}>
           <MapPin size={16} aria-hidden="true" />
@@ -83,15 +83,15 @@ export function ComplaintsPage() {
         </div>
       ) : filtered.length === 0 ? (
         <EmptyState
-          title="No complaints found"
+          title={t('noComplaintsTitle')}
           action={
             <Button onClick={() => navigate('/report')}>
               <Mic size={16} aria-hidden="true" />
-              <span>Report an issue</span>
+              <span>{t('reportIssueCta')}</span>
             </Button>
           }
         >
-          <p>You have not created any matching complaint records yet.</p>
+          <p>{t('noComplaintsDetail')}</p>
         </EmptyState>
       ) : (
         <div className="grid gap-4">

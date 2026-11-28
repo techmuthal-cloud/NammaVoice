@@ -9,6 +9,7 @@ import Fastify, { type FastifyInstance } from 'fastify'
 import type { AppConfig } from './config/env.js'
 import type { Database } from './database/client.js'
 import { registerAdminRoutes } from './modules/admin/routes.js'
+import { registerAiRoutes } from './modules/ai/routes.js'
 import { registerCategoryRoutes } from './modules/categories/routes.js'
 import { registerComplaintRoutes } from './modules/complaints/routes.js'
 import { registerRoutingRoutes } from './modules/routing/routes.js'
@@ -86,6 +87,7 @@ export async function buildApp(
   registerComplaintRoutes(app, db, config)
   registerRoutingRoutes(app, db)
   registerAdminRoutes(app, db, config)
+  registerAiRoutes(app, config)
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {

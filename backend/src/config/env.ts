@@ -18,6 +18,9 @@ const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
   DEMO_ADMIN_TOKEN: z.string().default('nammavoice-demo-admin'),
+  GEMINI_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(15000).default(6000),
 })
 
 export interface AppConfig {
@@ -30,6 +33,9 @@ export interface AppConfig {
   uploadDir: string
   enableDemoAdmin: boolean
   demoAdminToken: string
+  geminiApiKey?: string
+  openaiApiKey?: string
+  aiTimeoutMs: number
 }
 
 export function loadConfig(
@@ -51,5 +57,8 @@ export function loadConfig(
     uploadDir: parsed.UPLOAD_DIR,
     enableDemoAdmin: parsed.ENABLE_DEMO_ADMIN,
     demoAdminToken: parsed.DEMO_ADMIN_TOKEN,
+    geminiApiKey: parsed.GEMINI_API_KEY?.trim() || undefined,
+    openaiApiKey: parsed.OPENAI_API_KEY?.trim() || undefined,
+    aiTimeoutMs: parsed.AI_TIMEOUT_MS,
   }
 }

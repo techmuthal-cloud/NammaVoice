@@ -8,15 +8,15 @@ import { useLanguage } from '@/i18n/language'
 import { useSettingsStore } from '@/store/useSettingsStore'
 
 export function ProfilePage() {
-  const { locale } = useLanguage()
+  const { locale, t } = useLanguage()
   const navigate = useNavigate()
   const { voicePlaybackEnabled, setVoicePlayback, resetOnboarding } =
     useSettingsStore()
 
   return (
     <div lang={locale} className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title="Profile & preferences">
-        <p>Manage language, voice playback, and local privacy settings.</p>
+      <PageHeader title={t('profileTitle')}>
+        <p>{t('profileSubtitle')}</p>
       </PageHeader>
 
       <Card className="space-y-4 p-5">

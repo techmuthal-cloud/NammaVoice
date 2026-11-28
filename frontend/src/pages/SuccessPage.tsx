@@ -9,7 +9,7 @@ import type { ComplaintRecord } from '@/types/complaint'
 
 export function SuccessPage() {
   const { id } = useParams<{ id: string }>()
-  const { locale } = useLanguage()
+  const { locale, t } = useLanguage()
   const navigate = useNavigate()
   const [record, setRecord] = useState<ComplaintRecord | null>(null)
   const [loaded, setLoaded] = useState(!id)
@@ -49,15 +49,13 @@ export function SuccessPage() {
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success">
           <CheckCircle2 size={28} aria-hidden="true" />
         </div>
-        <h1 className="text-2xl font-bold text-primary">
-          Internal complaint record created
-        </h1>
+        <h1 className="text-2xl font-bold text-primary">{t('successTitle')}</h1>
         <p className="text-sm text-muted">
           Reference ID:{' '}
           <strong className="text-foreground">{record.reference}</strong>
         </p>
         <div className="flex justify-center">
-          <Badge tone="neutral">Internal tracking</Badge>
+          <Badge tone="neutral">{t('internal')}</Badge>
         </div>
       </Card>
 
@@ -82,11 +80,11 @@ export function SuccessPage() {
       <div className="flex flex-wrap justify-center gap-3">
         <Button onClick={() => navigate(`/complaints/${record.id}`)}>
           <ClipboardList size={16} aria-hidden="true" />
-          <span>View complaint</span>
+          <span>{t('viewComplaintBtn')}</span>
         </Button>
         <Button variant="outline" onClick={() => navigate('/')}>
           <House size={16} aria-hidden="true" />
-          <span>Return home</span>
+          <span>{t('returnHomeBtn')}</span>
         </Button>
       </div>
     </div>

@@ -30,6 +30,7 @@ export function createEmptyDraft(locale: Locale = 'en-IN'): ComplaintDraft {
     description: '',
     originalTranscript: '',
     preferredLanguage: locale,
+    detectedLanguageLabel: '',
     reportedDuration: '',
     urgency: 'medium',
     landmark: '',

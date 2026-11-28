@@ -48,6 +48,7 @@ export interface ComplaintDraft {
   description: string
   originalTranscript: string
   preferredLanguage: Locale
+  detectedLanguageLabel: string
   reportedDuration: string
   urgency: UrgencyLevel
   landmark: string

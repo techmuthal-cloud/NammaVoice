@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import type { ComplaintRecord } from '@nammavoice/shared-types'
 
@@ -186,24 +187,38 @@ test('complete citizen journey via REST API, draft preservation on error, and ad
     await route.continue()
   })
 
-  // 1. First-time user -> /welcome
+  // 1. First-time user -> /welcome (check axe accessibility & 320px layout)
+  await page.setViewportSize({ width: 320, height: 720 })
   await page.goto('/')
   await expect(page).toHaveURL(/\/welcome/)
+  const welcomeOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  )
+  expect(welcomeOverflow).toBe(false)
+  const welcomeAxe = await new AxeBuilder({ page }).analyze()
+  expect(welcomeAxe.violations).toEqual([])
+
   await page.getByRole('radio', { name: 'English' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
 
-  // 2. Citizen home -> /report
+  // 2. Citizen home -> /report (check axe accessibility)
   await expect(page).toHaveURL(/\/$/)
+  const homeAxe = await new AxeBuilder({ page }).analyze()
+  expect(homeAxe.violations).toEqual([])
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.getByRole('button', { name: 'Type instead' }).click()
   await expect(page).toHaveURL(/\/report/)
 
-  const messageInput = page.getByLabel('Describe or edit your message')
+  const messageInput = page.getByLabel('Transcript')
   await messageInput.fill('There is a big pothole on the road')
   await page.getByRole('button', { name: 'Send message' }).click()
-  await expect(page.getByText(/nearby landmark/i)).toBeVisible()
+  await expect(page.getByText(/What is a nearby landmark/i)).toBeVisible()
 
   await messageInput.fill('Near Government Primary School')
   await page.getByRole('button', { name: 'Send message' }).click()
+  await expect(
+    page.getByText('Automatically extracted information'),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Continue to location' }).click()
 
   // 3. Location confirmation

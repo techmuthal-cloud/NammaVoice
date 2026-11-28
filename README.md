@@ -1,26 +1,37 @@
-# NammaVoice
+# NammaVoice — Your Voice, Your Rights
 
-**Your Voice, Your Rights.** A Scaler × Wispr Flow hackathon prototype to help people in India report civic infrastructure issues in their preferred language. The intended workflow converts a spoken or typed report into a reviewed complaint with a confirmed location and traceable status.
+A multilingual, voice-first civic assistance platform for India (built for the Scaler × Wispr Flow hackathon).
 
-Phase 1 adds a design system and a development-only component showcase alongside the branded startup screen. Voice, maps, persistence, official submission and admin workflows are planned. See [milestones](docs/TASKS.md) and [architecture](docs/ARCHITECTURE.md).
+## Features Implemented (Phases 0–5)
 
-## Run locally
+- **Multilingual Onboarding & UI**: Full English (`en-IN`), Kannada (`kn-IN`), and Hindi (`hi-IN`) localization with bundled local fonts (`Inter`, `Noto Sans Kannada`, `Noto Sans Devanagari`).
+- **Voice & Text Reporting**: Browser Web Speech API + SpeechSynthesis with microphone permission/unsupported fallbacks, typed input, controlled voice intent registry (`intentRegistry.ts`), and zero-key deterministic + optional backend AI extraction (`POST /api/v1/ai/extract`).
+- **Mixed-Language Intelligence**: Handles English, Kannada, Hindi, and mixed expressions (e.g., `"ನಮ್ಮ area ಅಲ್ಲಿ four days ಇಂದ water supply ಇಲ್ಲ."`) with duration corrections and emergency guidance (`112`).
+- **Full-Stack Persistence**: Fastify REST API (`/api/v1/*`), PostgreSQL migrations & seeds (`backend/migrations/001_init.sql`), anonymous HttpOnly guest sessions, idempotent complaint creation, ownership isolation, and demonstration admin dashboard (`/admin`).
 
-Use Node.js 22.13+ on the 22.x line and pnpm 10.17.1.
+## Quick Start (Zero-Key)
 
-```sh
-pnpm install
-pnpm --filter ./frontend dev
+### Docker Compose
+
+```bash
+docker compose up --build
 ```
 
-Open http://localhost:3000. Run `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and `pnpm build` from the repository root.
+Open **http://localhost:3000** (no `.env` file or API keys required).
 
-Open http://localhost:3000/dev/components on the machine running Vite to review the interactive showcase. In a Codex Cloud workspace, open that address in the shared Cloud browser. For access from your own browser, use an authenticated HTTP preview configured for port 3000. The production Docker image serves the root screen and returns 404 for the development showcase.
+### Local Development
 
-To run the component checks, stop any dev server on port 3000, run `pnpm --filter ./frontend exec playwright install chromium`, then run `pnpm test`. The test runner starts Vite. An installed Chromium can be used with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
+```bash
+pnpm install
+pnpm --filter ./backend dev
+pnpm dev
+```
 
-## Run with Docker
+## Verification Commands
 
-With Docker Engine and Compose v2, run `docker compose up --build` and open http://localhost:3000. Run `docker compose down` from another terminal to stop it. Stop the local Vite server before starting Compose to free port 3000. Both startup paths work without an .env file or credentials. Initial dependency downloads require registry access.
-
-The foundation uses React, Vite, TypeScript and Tailwind CSS. See [technology choices](docs/TECH_STACK.md) for planned dependencies.
+- `pnpm format:check`
+- `pnpm typecheck` & `pnpm lint`
+- `pnpm --filter ./backend test` (5/5 Vitest + `pg-mem` API & AI tests)
+- `pnpm --filter ./frontend test:unit` (8/8 Vitest tests including 30-example multilingual eval)
+- `pnpm test` (13/13 Playwright component, E2E, responsive, and axe accessibility tests)
+- `pnpm build`

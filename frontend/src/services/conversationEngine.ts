@@ -1,13 +1,17 @@
 import type { Locale } from '@/i18n/messages'
 import type { ComplaintCategory, ComplaintDraft } from '@/types/complaint'
-import { processComplaintText } from './complaintClassifier'
+import { extractDuration, processComplaintText } from './complaintClassifier'
 
 export type ConversationStep =
   | 'ask_issue'
   | 'ask_clarification'
   | 'ask_landmark'
   | 'ready_for_location'
+  | 'confirming_location'
+  | 'reviewing'
+  | 'awaiting_confirmation'
   | 'emergency_notice'
+  | 'cancelled'
 
 const categoryNames: Record<Locale, Record<ComplaintCategory, string>> = {
   'en-IN': {
@@ -77,9 +81,10 @@ export function advanceConversation(
     }
   }
 
+  // Handle duration corrections cleanly without re-asking landmark
+  const durationCorrection = extractDuration(trimmed)
   let updatedDraft = processComplaintText(trimmed, currentDraft, locale)
 
-  // If the assistant specifically asked for a landmark, accept the reply directly as the landmark
   if (currentStep === 'ask_landmark' && !updatedDraft.landmark) {
     updatedDraft = {
       ...updatedDraft,
@@ -107,13 +112,28 @@ export function advanceConversation(
     }
   }
 
+  if (durationCorrection.isCorrection && updatedDraft.landmark) {
+    const ack =
+      locale === 'kn-IN'
+        ? `ಸರಿ, ಅವಧಿಯನ್ನು ${updatedDraft.reportedDuration} ಗೆ ನವೀಕರಿಸಲಾಗಿದೆ.`
+        : locale === 'hi-IN'
+          ? `ठीक है, अवधि को ${updatedDraft.reportedDuration} में अपडेट कर दिया गया है।`
+          : `Updated the reported duration to ${updatedDraft.reportedDuration}.`
+    return {
+      draft: updatedDraft,
+      nextStep: 'ready_for_location',
+      assistantReply: ack,
+      isEmergency: false,
+    }
+  }
+
   if (!updatedDraft.category && !updatedDraft.landmark) {
     const clarify =
       locale === 'kn-IN'
-        ? 'ನಿಮ್ಮ ದೂರನ್ನು ದಾಖಲಿಸಿದ್ದೇನೆ. ಸಮಸ್ಯೆಯ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ ಮತ್ತು ಹತ್ತಿರದ ಗುರುತಿನ ಸ್ಥಳವನ್ನು ತಿಳಿಸಿ.'
+        ? 'ನಿಮ್ಮ ದೂರನ್ನು ದಾಖಲಿಸಿದ್ದೇನೆ. ಸಮಸ್ಯೆಯ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ ಮತ್ತು ಹತ್ತಿರದ landmark ತಿಳಿಸಿ.'
         : locale === 'hi-IN'
-          ? 'मैंने आपकी बात नोट कर ली है। कृपया समस्या की श्रेणी चुनें और पास का कोई लैंडमार्क बताएं।'
-          : 'I noted your message, though I am not certain of the category. You can pick a category below, and please tell me a nearby landmark.'
+          ? 'मैंने आपकी बात नोट कर ली है। कृपया श्रेणी चुनें और पास का कोई लैंडमार्क बताएं।'
+          : 'I noted your message. Please choose a category below and tell me a nearby landmark.'
     return {
       draft: updatedDraft,
       nextStep: 'ask_landmark',
@@ -127,12 +147,19 @@ export function advanceConversation(
       updatedDraft.category !== null
         ? categoryNames[locale][updatedDraft.category]
         : categoryNames[locale].other
+    const durationPrefix = updatedDraft.reportedDuration
+      ? locale === 'kn-IN'
+        ? `${updatedDraft.reportedDuration} ಗಳಿಂದ `
+        : locale === 'hi-IN'
+          ? `${updatedDraft.reportedDuration} से `
+          : `for ${updatedDraft.reportedDuration} `
+      : ''
     const askLandmark =
       locale === 'kn-IN'
-        ? `ನೀವು ${catLabel} ಬಗ್ಗೆ ದೂರು ನೀಡುತ್ತಿದ್ದೀರಿ ಎಂದು ಅರ್ಥವಾಯಿತು. ಹತ್ತಿರದ ಗುರುತಿನ ಸ್ಥಳ (ಲ್ಯಾಂಡ್‌ಮಾರ್ಕ್) ಯಾವುದು?`
+        ? `ನಿಮ್ಮ ಪ್ರದೇಶದಲ್ಲಿ ${durationPrefix}${catLabel} ಸಮಸ್ಯೆ ಇದೆ ಎಂದು ಅರ್ಥವಾಯಿತು. ಹತ್ತಿರದ landmark ಯಾವುದು?`
         : locale === 'hi-IN'
-          ? `मैं समझ गया कि आप ${catLabel} की शिकायत कर रहे हैं। क्या आप पास का कोई लैंडमार्क बता सकते हैं?`
-          : `I understood that you are reporting ${catLabel}. Can you tell me a nearby landmark?`
+          ? `मैं समझ गया कि आपके क्षेत्र में ${durationPrefix}${catLabel} की समस्या है। पास का landmark क्या है?`
+          : `I understood you are reporting ${catLabel}${durationPrefix ? ` (${durationPrefix.trim()})` : ''}. What is a nearby landmark?`
     return {
       draft: updatedDraft,
       nextStep: 'ask_landmark',
@@ -146,7 +173,7 @@ export function advanceConversation(
       ? `ಧನ್ಯವಾದಗಳು (${updatedDraft.landmark}). ಈಗ ಸ್ಥಳವನ್ನು ದೃಢೀಕರಿಸೋಣ.`
       : locale === 'hi-IN'
         ? `धन्यवाद (${updatedDraft.landmark})। आइए अब स्थान की पुष्टि करें।`
-        : `Thank you (${updatedDraft.landmark}). Let us confirm the location next.`
+        : `Thank you (${updatedDraft.landmark}). Let us confirm the exact location next.`
 
   return {
     draft: updatedDraft,

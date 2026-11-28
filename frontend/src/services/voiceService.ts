@@ -30,6 +30,13 @@ export interface SpeechRecognitionLike {
   abort: () => void
 }
 
+export interface VoiceCapabilities {
+  recognitionSupported: boolean
+  synthesisSupported: boolean
+  providerName: 'web-speech-api' | 'none'
+  remoteAudioNotice: string
+}
+
 type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
 
 function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null {
@@ -45,6 +52,27 @@ export function isSpeechRecognitionSupported(): boolean {
   return getSpeechRecognitionConstructor() !== null
 }
 
+export function isSpeechSynthesisSupported(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    'speechSynthesis' in window &&
+    typeof SpeechSynthesisUtterance !== 'undefined'
+  )
+}
+
+export function getVoiceCapabilities(): VoiceCapabilities {
+  const recognitionSupported = isSpeechRecognitionSupported()
+  const synthesisSupported = isSpeechSynthesisSupported()
+  return {
+    recognitionSupported,
+    synthesisSupported,
+    providerName: recognitionSupported ? 'web-speech-api' : 'none',
+    remoteAudioNotice: recognitionSupported
+      ? 'Browser speech recognition may send audio to your browser vendor speech service.'
+      : 'Speech recognition is unavailable in this browser; typed input is active.',
+  }
+}
+
 export function createSpeechRecognition(
   locale: Locale,
 ): SpeechRecognitionLike | null {
@@ -55,14 +83,6 @@ export function createSpeechRecognition(
   recognition.continuous = false
   recognition.interimResults = true
   return recognition
-}
-
-export function isSpeechSynthesisSupported(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'speechSynthesis' in window &&
-    typeof SpeechSynthesisUtterance !== 'undefined'
-  )
 }
 
 export function speakText(

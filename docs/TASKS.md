@@ -41,12 +41,19 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Integrated frontend `ApiComplaintRepository` (`frontend/src/services/complaintRepository.ts`), Vite `/api` proxy, Nginx `/api/` reverse proxy, `backend/Dockerfile`, and full-stack `docker-compose.yml` (postgres, backend, frontend on port 3000).
 - [x] Verified `pnpm --filter ./backend typecheck`, `pnpm --filter ./backend test` (3/3 Vitest + `pg-mem` integration tests), `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm --filter ./frontend test:unit` (5/5), `pnpm build`, and `pnpm test` (13/13 Playwright tests). Docker Compose execution remains unverified on this host (`docker` CLI not installed).
 
+## Phase 5 — Advanced voice AI, localization & product design (Completed)
+
+- [x] Audited before-redesign screenshots and refined Home, Report, Location, Review, Success, Complaints, and Profile layouts to eliminate duplicate controls/textareas and generic card clutter.
+- [x] Completed `en-IN`, `kn-IN`, and `hi-IN` localization across citizen navigation, labels, categories, urgency levels, statuses, and guided conversation replies.
+- [x] Implemented mixed-language (`Kannada + English`, `Hindi + English`) extraction, duration correction (`"three days, not four"`), prompt-injection sanitization, and a controlled voice intent registry (`intentRegistry.ts`).
+- [x] Added backend-only `POST /api/v1/ai/extract` with Zod-validated optional LLM support and zero-key deterministic fallback.
+- [x] Verified 30-example multilingual evaluation (`multilingualEval.test.ts`), 8/8 frontend unit tests, 5/5 backend integration tests, 13/13 Playwright E2E + axe accessibility + responsive tests, and production build.
+
 ## Pending milestones
 
-| Phase                           | Priority and dependency                    | Tasks and exit condition                                                                                |
-| ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| 5 Voice and language            | P0, Phase 4                                | Integrate capture, synthesis, extraction and localization. Verify no-key typed and deterministic flows. |
-| 6 Maps and integrations         | P0 manual fallback, P1 providers; Phase 5  | Add location selection, map and verified/assisted handoff. Verify denial and service failure paths.     |
-| 7 Testing and security          | P0, Phases 1–6                             | Run accessibility, security and end-to-end checks, then fix regressions.                                |
-| 8 Docker, GitHub and deployment | P0 Compose and GitHub, P1 hosting; Phase 7 | Prove fresh-clone startup and CI. Publish after approval.                                               |
-| 9 Demo and pitch                | P0, stable demo flow                       | Record a ≤3-minute demo and prepare the PDF pitch meeting the submission checklist.                     |
+| Phase                           | Priority and dependency                    | Tasks and exit condition                                                                             |
+| ------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| 6 Maps and integrations         | P0 manual fallback, P1 providers; Phase 5  | Add MapLibre tiles and verified/assisted authority handoff. Verify denial and service failure paths. |
+| 7 Testing and security          | P0, Phases 1–6                             | Run accessibility, security and end-to-end checks, then fix regressions.                             |
+| 8 Docker, GitHub and deployment | P0 Compose and GitHub, P1 hosting; Phase 7 | Prove fresh-clone startup and CI. Publish after approval.                                            |
+| 9 Demo and pitch                | P0, stable demo flow                       | Record a ≤3-minute demo and prepare the PDF pitch meeting the submission checklist.                  |

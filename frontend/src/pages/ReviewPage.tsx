@@ -17,7 +17,7 @@ import {
 } from '@/types/complaint'
 
 export function ReviewPage() {
-  const { locale } = useLanguage()
+  const { locale, t } = useLanguage()
   const navigate = useNavigate()
   const {
     draft,
@@ -85,27 +85,27 @@ export function ReviewPage() {
 
   return (
     <div lang={locale} className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title="Review your complaint">
-        <p>Edit any detail before creating your NammaVoice record.</p>
+      <PageHeader title={t('reviewTitle')}>
+        <p>{t('reviewSubtitle')}</p>
       </PageHeader>
 
-      <Alert tone="neutral" title="Internal prototype record">
-        Confirming creates an internal NammaVoice tracking record on this
-        device. It does not automatically submit to a government department.
+      <Alert tone="neutral" title={t('internal')}>
+        Confirming creates an internal NammaVoice tracking record. It does not
+        automatically submit to a government department.
       </Alert>
 
       {submitError && (
-        <Alert tone="error" title="Could not save complaint">
+        <Alert tone="error" title={t('conversationError')}>
           {submitError}
         </Alert>
       )}
 
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge tone="neutral">Submission mode: Internal tracking</Badge>
+          <Badge tone="neutral">{t('internal')}</Badge>
           <Button variant="ghost" onClick={handleReadAloud}>
             <Volume2 size={16} aria-hidden="true" />
-            <span>Read summary aloud</span>
+            <span>{t('readAloud')}</span>
           </Button>
         </div>
 
@@ -181,7 +181,7 @@ export function ReviewPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" onClick={() => navigate('/report/location')}>
           <ArrowLeft size={16} aria-hidden="true" />
-          <span>Back to location</span>
+          <span>{t('backToLocation')}</span>
         </Button>
         <Button
           onClick={handleConfirmSubmit}
@@ -190,9 +190,7 @@ export function ReviewPage() {
           }
         >
           <CheckCircle2 size={18} aria-hidden="true" />
-          <span>
-            {submitting ? 'Creating record…' : 'Confirm & create complaint'}
-          </span>
+          <span>{submitting ? t('processing') : t('confirmCreateBtn')}</span>
         </Button>
       </div>
     </div>
