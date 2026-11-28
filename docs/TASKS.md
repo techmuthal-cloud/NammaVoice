@@ -67,9 +67,16 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Created `docs/QA_REPORT.md`, `docs/SECURITY_AUDIT.md`, `docs/BUG_REGISTER.md`, `docs/PERFORMANCE_REPORT.md`, `docs/VOICE_EVALUATION.md`, and `docs/KNOWN_LIMITATIONS.md`.
 - [ ] Live Docker Compose + PostgreSQL execution and real microphone manual testing (carry forward to Phase 8 on a Docker-enabled host).
 
+## Phase 8 — Docker, GitHub CI/CD & release engineering (In Progress — CI verification pending)
+
+- [x] Audited and fixed `frontend/Dockerfile` (added missing `COPY packages/ packages/` for workspace build) and `backend/Dockerfile` (copied `backend/node_modules`, set non-root `USER node`, writable evidence directory).
+- [x] Added `frontend` healthcheck to `docker-compose.yml` and created `tests/release-smoke.mjs` for real PostgreSQL + Nginx + Fastify persistence verification.
+- [x] Created `.github/workflows/ci.yml` with `quality-and-tests` and `docker-release-smoke` jobs on `ubuntu-latest`.
+- [x] Updated `README.md`, `docs/CI_CD.md`, `docs/MANUAL_VOICE_TEST.md`, and `docs/HACKATHON_SUBMISSION_CHECKLIST.md`.
+- [ ] Observe GitHub Actions CI + Docker Compose run on `main` and record run URL/status.
+
 ## Pending milestones
 
-| Phase                           | Priority and dependency                    | Tasks and exit condition                                                            |
-| ------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| 8 Docker, GitHub and deployment | P0 Compose and GitHub, P1 hosting; Phase 7 | Prove fresh-clone startup and CI. Publish after approval.                           |
-| 9 Demo and pitch                | P0, stable demo flow                       | Record a ≤3-minute demo and prepare the PDF pitch meeting the submission checklist. |
+| Phase            | Priority and dependency | Tasks and exit condition                                                            |
+| ---------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| 9 Demo and pitch | P0, stable demo flow    | Record a ≤3-minute demo and prepare the PDF pitch meeting the submission checklist. |

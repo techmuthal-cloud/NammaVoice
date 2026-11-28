@@ -21,13 +21,16 @@ WORKDIR /app/backend
 ENV NODE_ENV=production
 
 COPY --from=builder /app/node_modules /app/node_modules
+COPY --from=builder /app/backend/node_modules ./node_modules
 COPY --from=builder /app/packages /app/packages
 COPY --from=builder /app/backend/dist ./dist
 COPY --from=builder /app/backend/migrations ./migrations
 COPY --from=builder /app/backend/seeds ./seeds
 COPY --from=builder /app/backend/package.json ./package.json
 
-RUN mkdir -p /app/backend/data/evidence
+RUN mkdir -p /app/backend/data/evidence && \
+    chown -R node:node /app/backend/data/evidence
 
+USER node
 EXPOSE 4000
 CMD ["node", "dist/server.js"]
