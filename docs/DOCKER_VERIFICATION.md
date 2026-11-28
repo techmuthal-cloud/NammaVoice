@@ -6,9 +6,10 @@
 - `frontend/Dockerfile`: Compiles `./packages/*` and `@nammavoice/frontend`, serves via unprivileged Nginx (`nginxinc/nginx-unprivileged:stable-alpine`) on port `3000`.
 - `backend/Dockerfile`: Compiles `./packages/*` and `@nammavoice/backend`, copies `backend/node_modules`, `migrations/`, `seeds/`, and runs as non-root `USER node`.
 
-## Verification Status
+## Verification Results
 
-- **Local Windows Host**: `docker` and `psql` are not installed; local Docker execution is **BLOCKED**.
-- **GitHub Actions (`ubuntu-latest`)**:
-  - Run `46164931485`: `docker compose config -q` **PASSED**; `docker compose up --build -d` **FAILED** due to `.ts` exports in `packages/*`.
-  - **Fix applied**: Compiled `packages/shared-types` and `packages/validation` to `dist/*.js` + `dist/*.d.ts`. Pending next CI run verification.
+- **GitHub Actions (`ubuntu-latest`) — Run [`46166566814`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46166566814) (commit `32e0904`)**: **PASSED**
+  - Keyless `docker compose up --build -d` succeeded without `.env` or API keys.
+  - Real PostgreSQL 16 initialized, ran `001_init.sql` + `002_phase6_locations_authorities.sql`, and seeded categories/authorities.
+  - `tests/release-smoke.mjs` verified SPA routes, `/api/v1/ready`, guest session ownership, idempotency (`200`/`409`), disabled demo admin (`403`), and persistence across `docker compose restart`.
+- **Local Windows Host**: `docker` and `psql` are not installed locally; Docker verification was executed via GitHub Actions Linux runner.

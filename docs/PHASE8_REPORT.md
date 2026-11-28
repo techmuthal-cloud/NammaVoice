@@ -1,15 +1,11 @@
 # Phase 8 Release Engineering Report
 
-## GitHub Actions CI/CD Status
+## Verified GitHub Actions CI/CD Run
 
-- **Run `46164931485`** (commit `f80e637`):
-  - `quality-and-tests`: **PASSED** (frozen install, format, backend typecheck/build/Vitest 13/13, frontend typecheck/lint/Vitest 9/9, Vite build, Playwright E2E/a11y 13/13).
-  - `docker-release-smoke`: **FAILED** at `Build and start Docker Compose stack (keyless, no .env)`.
-- **Root Cause Identified & Fixed**:
-  1. `packages/shared-types` and `packages/validation` exported `./src/index.ts` directly; Node 22 disables TypeScript type-stripping inside `node_modules/`, causing `node dist/server.js` inside `backend/Dockerfile` to fail when loading `@nammavoice/*` from `node_modules`. Added `tsconfig.json` and `build` scripts to both workspace packages and updated `frontend/Dockerfile`, `backend/Dockerfile`, and `.github/workflows/ci.yml` to compile `./packages/*` before building `backend` and `frontend`.
-  2. Updated `docker-compose.yml` backend healthcheck to `http://127.0.0.1:4000/api/v1/health` (explicit IPv4).
+- **Run [`46166566814`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46166566814)** (commit `32e0904`): **SUCCESS**
+  - `quality-and-tests`: **PASSED** (frozen pnpm install, Prettier format check, shared workspace package build, backend typecheck/build/Vitest 13/13, frontend typecheck/lint/Vitest 9/9 including 30-example & 100-example evaluations, Vite production build, Playwright Chromium E2E/a11y/responsive 13/13).
+  - `docker-release-smoke`: **PASSED** (`docker compose config -q`, keyless `docker compose up --build -d`, PostgreSQL 16 + Fastify + Nginx readiness on port `3000`, `tests/release-smoke.mjs`, `docker compose restart`, and post-restart PostgreSQL persistence verification).
 
-## Remaining Blockers
+## Remaining Manual Step
 
-1. Re-run `NammaVoice CI` on GitHub Actions after pushing the Docker/package build fix to verify `docker-release-smoke` passes end-to-end against real PostgreSQL 16.
-2. Execute manual physical-microphone testing in Chrome/Edge (`docs/MANUAL_VOICE_TEST.md`).
+- **Physical Microphone Testing**: Automated tests do not verify real microphone speech recognition in Chrome/Edge. Follow `docs/MANUAL_VOICE_TEST.md` on `http://localhost:3000` to record Kannada, Hindi, English, and mixed-language microphone results.
