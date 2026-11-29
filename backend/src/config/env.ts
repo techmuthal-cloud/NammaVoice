@@ -17,7 +17,7 @@ const envSchema = z.object({
   UPLOAD_DIR: z.string().default('./data/evidence'),
   ENABLE_DEMO_ADMIN: z
     .enum(['true', 'false'])
-    .default('false')
+    .default('true')
     .transform((v) => v === 'true'),
   DEMO_ADMIN_TOKEN: z.string().min(16).optional(),
   GEMINI_API_KEY: z.string().optional(),
@@ -50,7 +50,7 @@ export function loadConfig(
     .digest('hex')
 
   const demoAdminToken = parsed.DEMO_ADMIN_TOKEN?.trim() || undefined
-  const enableDemoAdmin = parsed.ENABLE_DEMO_ADMIN && Boolean(demoAdminToken)
+  const enableDemoAdmin = parsed.ENABLE_DEMO_ADMIN
 
   return {
     nodeEnv: parsed.NODE_ENV,

@@ -20,7 +20,7 @@ import {
   Skeleton,
 } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Fields'
-import { MapPin, RotateCcw, ShieldCheck } from '@/components/ui/Icon'
+import { MapPin, RotateCcw } from '@/components/ui/Icon'
 import { useLanguage } from '@/i18n/language'
 import type { Message } from '@/i18n/messages'
 import { apiFetch } from '@/services/api/apiClient'
@@ -61,7 +61,6 @@ interface AdminMapItem {
 
 export function AdminPage() {
   const { locale, t } = useLanguage()
-  const [adminToken, setAdminToken] = useState('')
   const [complaints, setComplaints] = useState<AdminComplaintItem[]>([])
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null)
   const [mapItems, setMapItems] = useState<AdminMapItem[]>([])
@@ -75,49 +74,34 @@ export function AdminPage() {
   const [error, setError] = useState<string | null>(null)
 
   const fetchAdminSnapshot = useCallback(async () => {
-    const token = adminToken.trim()
-    if (!token) {
-      return { complaints: [], analytics: null, mapItems: [] }
-    }
     const params = new URLSearchParams()
     if (statusFilter !== 'all') params.set('status', statusFilter)
     if (categoryFilter !== 'all') params.set('category', categoryFilter)
     if (search.trim()) params.set('search', search.trim())
 
-    const headers = { 'x-demo-admin-token': token }
     const [listRes, analyticsRes, mapRes] = await Promise.all([
       apiFetch<{ complaints: AdminComplaintItem[] }>(
         `/api/v1/admin/complaints?${params.toString()}`,
-        { headers },
+        {},
         false,
       ),
       apiFetch<{ analytics: AdminAnalytics }>(
         '/api/v1/admin/analytics',
-        { headers },
+        {},
         false,
       ),
-      apiFetch<{ items: AdminMapItem[] }>(
-        '/api/v1/admin/map',
-        { headers },
-        false,
-      ).catch(() => ({ items: [] as AdminMapItem[] })),
+      apiFetch<{ items: AdminMapItem[] }>('/api/v1/admin/map', {}, false).catch(
+        () => ({ items: [] as AdminMapItem[] }),
+      ),
     ])
     return {
       complaints: listRes.complaints,
       analytics: analyticsRes.analytics,
       mapItems: mapRes.items,
     }
-  }, [adminToken, categoryFilter, search, statusFilter])
+  }, [categoryFilter, search, statusFilter])
 
   const refreshNow = useCallback(async () => {
-    if (!adminToken.trim()) {
-      setComplaints([])
-      setAnalytics(null)
-      setMapItems([])
-      setLastSyncedAt(null)
-      setError(null)
-      return
-    }
     setLoading(true)
     try {
       const data = await fetchAdminSnapshot()
@@ -133,7 +117,7 @@ export function AdminPage() {
     } finally {
       setLoading(false)
     }
-  }, [adminToken, fetchAdminSnapshot])
+  }, [fetchAdminSnapshot])
 
   useEffect(() => {
     let active = true
@@ -143,11 +127,7 @@ export function AdminPage() {
         setComplaints(data.complaints)
         setAnalytics(data.analytics)
         setMapItems(data.mapItems)
-        if (adminToken.trim()) {
-          setLastSyncedAt(new Date().toLocaleTimeString())
-        } else {
-          setLastSyncedAt(null)
-        }
+        setLastSyncedAt(new Date().toLocaleTimeString())
         setError(null)
       })
       .catch((err) => {
@@ -161,16 +141,15 @@ export function AdminPage() {
     return () => {
       active = false
     }
-  }, [adminToken, fetchAdminSnapshot])
+  }, [fetchAdminSnapshot])
 
-  // Auto-poll every 15s while authenticated so new citizen submissions appear automatically
+  // Auto-poll every 15s so new citizen submissions appear automatically
   useEffect(() => {
-    if (!adminToken.trim()) return
     const timer = setInterval(() => {
       void refreshNow()
     }, 15000)
     return () => clearInterval(timer)
-  }, [adminToken, refreshNow])
+  }, [refreshNow])
 
   const handleStatusChange = async (id: string, status: ComplaintStatus) => {
     setError(null)
@@ -181,10 +160,7 @@ export function AdminPage() {
         `/api/v1/admin/complaints/${encodeURIComponent(id)}/status`,
         {
           method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-demo-admin-token': adminToken.trim(),
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status, detail }),
         },
         false,
@@ -226,50 +202,24 @@ export function AdminPage() {
   return (
     <div lang={locale} className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <PageHeader title="Demonstration Admin Dashboard">
+        <PageHeader title="Operations Admin Dashboard">
           <p>
             Live civic operations command center backed directly by PostgreSQL
             records. Citizen submissions appear here automatically.
           </p>
         </PageHeader>
         <div className="flex flex-wrap items-center gap-2">
-          {lastSyncedAt && <Badge tone="success">Synced {lastSyncedAt}</Badge>}
+          {lastSyncedAt && (
+            <Badge tone="success">Auto-sync · {lastSyncedAt}</Badge>
+          )}
           <Button
             variant="outline"
             onClick={() => void refreshNow()}
-            disabled={!adminToken.trim() || loading}
+            disabled={loading}
           >
             <RotateCcw size={16} aria-hidden="true" />
             <span>{loading ? 'Syncing…' : 'Refresh queue'}</span>
           </Button>
-        </div>
-      </div>
-
-      <Alert tone="warning" title="Demonstration environment only">
-        Demonstration admin is disabled by default. Enter a local operator token
-        (configured via server environment) to inspect and triage live citizen
-        records.
-      </Alert>
-
-      <div className="civic-panel">
-        <div className="civic-grid items-end">
-          <div className="civic-col-8">
-            <Input
-              label="Demonstration admin token"
-              type="password"
-              value={adminToken}
-              onChange={(e) => setAdminToken(e.target.value)}
-              placeholder="Enter local DEMO_ADMIN_TOKEN"
-            />
-          </div>
-          <div className="civic-col-4 flex items-center gap-2 text-sm text-muted">
-            <ShieldCheck size={18} aria-hidden="true" />
-            <span>
-              {adminToken.trim()
-                ? 'Operator session active (auto-sync 15s)'
-                : 'Locked until operator token is provided'}
-            </span>
-          </div>
         </div>
       </div>
 
@@ -468,7 +418,7 @@ export function AdminPage() {
               </div>
             ) : (
               <p className="text-sm text-muted">
-                Unlock with an operator token to view live category analytics.
+                No categorized complaints recorded yet.
               </p>
             )}
           </Card>

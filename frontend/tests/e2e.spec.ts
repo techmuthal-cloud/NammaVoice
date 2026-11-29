@@ -337,14 +337,11 @@ test('complete citizen journey via REST API, draft preservation on error, and ad
   ).toBeVisible()
   await expect(page.getByText('Deep pothole near school gate')).toBeVisible()
 
-  // 7. Demo Admin dashboard status update (operator enters token in memory)
+  // 7. Admin dashboard status update (opens automatically with all complaints)
   await page.goto('/admin')
   await expect(
-    page.getByRole('heading', { name: 'Demonstration Admin Dashboard' }),
+    page.getByRole('heading', { name: 'Operations Admin Dashboard' }),
   ).toBeVisible()
-  await page
-    .getByLabel('Demonstration admin token')
-    .fill('local-e2e-demo-token')
   const statusSelect = page.getByLabel(/Update status for NV-/)
   await statusSelect.selectOption('inProgress')
   await expect(statusSelect).toHaveValue('inProgress')
