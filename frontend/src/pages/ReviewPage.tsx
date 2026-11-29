@@ -15,6 +15,10 @@ import { Input, Select, Textarea } from '@/components/ui/Fields'
 import { useLanguage } from '@/i18n/language'
 import type { Message } from '@/i18n/messages'
 import { apiFetch } from '@/services/api/apiClient'
+import {
+  complaintRepository,
+  EvidenceUploadError,
+} from '@/services/complaintRepository'
 import { loadEvidenceFile } from '@/services/evidenceStorage'
 import { speakText, stopSpeaking } from '@/services/voiceService'
 import { useComplaintsStore } from '@/store/useComplaintsStore'
@@ -39,6 +43,11 @@ export function ReviewPage() {
   } = useDraftStore()
   const { submitDraft, submitting } = useComplaintsStore()
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [pendingEvidenceRetry, setPendingEvidenceRetry] = useState<{
+    complaintId: string
+    evidenceId: string
+  } | null>(null)
+  const [retryingEvidence, setRetryingEvidence] = useState(false)
   const [submittedId, setSubmittedId] = useState<string | null>(null)
   const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null)
   const [routing, setRouting] = useState<RoutingResolution | null>(null)
@@ -148,6 +157,7 @@ export function ReviewPage() {
 
   const handleConfirmSubmit = async () => {
     setSubmitError(null)
+    setPendingEvidenceRetry(null)
     try {
       const normalizedDraft = {
         ...draft,
@@ -158,9 +168,39 @@ export function ReviewPage() {
       setSubmittedId(record.id)
       resetDraft(locale)
     } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Could not create complaint.',
+      if (err instanceof EvidenceUploadError) {
+        setPendingEvidenceRetry({
+          complaintId: err.complaintId,
+          evidenceId: err.evidenceId,
+        })
+        setSubmitError(err.message)
+      } else {
+        setSubmitError(
+          err instanceof Error ? err.message : 'Could not create complaint.',
+        )
+      }
+    }
+  }
+
+  const handleRetryEvidenceUpload = async () => {
+    if (!pendingEvidenceRetry) return
+    setRetryingEvidence(true)
+    setSubmitError(null)
+    try {
+      await complaintRepository.uploadEvidence(
+        pendingEvidenceRetry.complaintId,
+        pendingEvidenceRetry.evidenceId,
       )
+      const targetId = pendingEvidenceRetry.complaintId
+      setPendingEvidenceRetry(null)
+      setSubmittedId(targetId)
+      resetDraft(locale)
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Photo upload failed.',
+      )
+    } finally {
+      setRetryingEvidence(false)
     }
   }
 
@@ -175,10 +215,26 @@ export function ReviewPage() {
         automatically submit to a government department.
       </Alert>
 
-      {submitError && (
-        <Alert tone="error" title={t('conversationError')}>
-          {submitError}
+      {pendingEvidenceRetry ? (
+        <Alert tone="warning" title={t('evidenceUploadFailedTitle')}>
+          <div className="space-y-3">
+            <p>{t('evidenceUploadFailedDetail')}</p>
+            {submitError && <p className="text-xs">{submitError}</p>}
+            <Button
+              variant="secondary"
+              onClick={() => void handleRetryEvidenceUpload()}
+              disabled={retryingEvidence}
+            >
+              {retryingEvidence ? t('processing') : t('retryEvidenceUploadBtn')}
+            </Button>
+          </div>
         </Alert>
+      ) : (
+        submitError && (
+          <Alert tone="error" title={t('conversationError')}>
+            {submitError}
+          </Alert>
+        )
       )}
 
       <div className="civic-grid items-start">

@@ -22,6 +22,7 @@ export {
   MessageSquare,
   Mic,
   MicOff,
+  Pencil,
   RotateCcw,
   Search,
   Send,

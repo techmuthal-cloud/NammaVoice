@@ -1,12 +1,19 @@
 import { ArrowLeft } from '@/components/ui/Icon'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { StatusBadge } from '@/components/complaints/StatusBadge'
 import { StatusTimeline } from '@/components/complaints/StatusTimeline'
 import { LocationPreview } from '@/components/location/LocationPreview'
 import { Button } from '@/components/ui/Button'
-import { Badge, Card, ErrorState, PageHeader } from '@/components/ui/Feedback'
+import {
+  Badge,
+  Card,
+  ErrorState,
+  PageHeader,
+  Skeleton,
+} from '@/components/ui/Feedback'
 import { useLanguage } from '@/i18n/language'
+import type { Message } from '@/i18n/messages'
 import { complaintRepository } from '@/services/complaintRepository'
 import { loadEvidenceFile } from '@/services/evidenceStorage'
 import type { ComplaintRecord } from '@/types/complaint'
@@ -17,38 +24,76 @@ export function ComplaintDetailPage() {
   const navigate = useNavigate()
   const [record, setRecord] = useState<ComplaintRecord | null>(null)
   const [loaded, setLoaded] = useState(!id)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null)
+  const [retryTick, setRetryTick] = useState(0)
+
+  const handleRetry = useCallback(() => {
+    setLoaded(false)
+    setLoadError(null)
+    setRetryTick((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     if (!id) return
     let active = true
     let objectUrl: string | null = null
-    void complaintRepository.getById(id).then((found) => {
-      if (!active) return
-      setRecord(found)
-      setLoaded(true)
-      if (found?.evidence?.id) {
-        void loadEvidenceFile(found.evidence.id).then((file) => {
-          if (active && file) {
-            objectUrl = URL.createObjectURL(file)
-            setEvidenceUrl(objectUrl)
-          }
-        })
-      }
-    })
+    void complaintRepository
+      .getById(id)
+      .then((found) => {
+        if (!active) return
+        setRecord(found)
+        setLoaded(true)
+        if (found?.evidence?.id) {
+          void loadEvidenceFile(found.evidence.id).then((file) => {
+            if (active && file) {
+              objectUrl = URL.createObjectURL(file)
+              setEvidenceUrl(objectUrl)
+            } else if (active && found.evidence?.id) {
+              setEvidenceUrl(
+                `/api/v1/complaints/${encodeURIComponent(found.id)}/evidence`,
+              )
+            }
+          })
+        }
+      })
+      .catch((err) => {
+        if (!active) return
+        setLoadError(
+          err instanceof Error ? err.message : t('complaintLoadError'),
+        )
+        setLoaded(true)
+      })
     return () => {
       active = false
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [id])
+  }, [id, retryTick, t])
+
+  if (!loaded) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4">
+        <Skeleton className="h-10 w-48" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <ErrorState title={t('complaintLoadError')} onRetry={handleRetry}>
+        <p>{loadError}</p>
+      </ErrorState>
+    )
+  }
 
   if (loaded && !record) {
     return (
       <ErrorState
-        title="Complaint not found"
+        title={t('complaintNotFound')}
         onRetry={() => navigate('/complaints')}
       >
-        <p>This complaint reference was not found in local storage.</p>
+        <p>{t('noComplaintsDetail')}</p>
       </ErrorState>
     )
   }
@@ -69,8 +114,8 @@ export function ComplaintDetailPage() {
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={record.status} />
         <Badge tone="neutral">{t(record.submissionMode)}</Badge>
-        <Badge tone="neutral">Category: {record.category}</Badge>
-        <Badge tone="neutral">Urgency: {record.urgency}</Badge>
+        <Badge tone="neutral">{t(`cat_${record.category}` as Message)}</Badge>
+        <Badge tone="neutral">{t(`urg_${record.urgency}` as Message)}</Badge>
       </div>
 
       <Card className="space-y-3 p-5 text-sm">

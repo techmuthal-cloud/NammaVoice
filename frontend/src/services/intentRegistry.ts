@@ -18,6 +18,46 @@ export type VoiceActionIntent =
   | { type: 'switch_to_text' }
   | { type: 'complaint_input'; text: string }
 
+const confirmationPatterns: RegExp[] = [
+  /\b(?:register my complaint|submit my complaint|submit complaint|confirm my complaint)\b/i,
+  /ನನ್ನ ದೂರು ದಾಖಲಿಸಿ/u,
+  /ದೂರು ದಾಖಲಿಸಿ/u,
+  /ದೂರು ಸಲ್ಲಿಸಿ/u,
+  /ದೂರು ದೃಢೀಕರಿಸಿ/u,
+  /मेरी शिकायत दर्ज करें/u,
+  /शिकायत दर्ज करें/u,
+]
+
+export function splitComplaintAndConfirmation(rawText: string): {
+  complaintText: string
+  hasConfirmation: boolean
+} {
+  let remaining = rawText.trim()
+  let hasConfirmation = false
+
+  for (const pattern of confirmationPatterns) {
+    if (pattern.test(remaining)) {
+      hasConfirmation = true
+      remaining = remaining.replace(
+        new RegExp(
+          pattern.source,
+          pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`,
+        ),
+        ' ',
+      )
+    }
+  }
+
+  const cleaned = remaining
+    .replace(/^[.,;:\s-]+|[.,;:\s-]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return {
+    complaintText: cleaned,
+    hasConfirmation,
+  }
+}
+
 /**
  * Controlled intent registry mapping explicit voice/text commands to safe
  * application actions. Never permits arbitrary navigation, URLs, or DB execution.
@@ -93,9 +133,8 @@ export function resolveVoiceIntent(rawText: string): VoiceActionIntent {
   if (/\b(read my complaint|read summary|ಸಾರಾಂಶ ಓದಿ)\b/i.test(lower)) {
     return { type: 'read_summary' }
   }
-  if (
-    /\b(confirm my complaint|submit my complaint|ದೂರು ದೃಢೀಕರಿಸಿ)\b/i.test(lower)
-  ) {
+  const { complaintText, hasConfirmation } = splitComplaintAndConfirmation(text)
+  if (hasConfirmation && !complaintText) {
     return { type: 'confirm_complaint' }
   }
   if (

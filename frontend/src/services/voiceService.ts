@@ -80,7 +80,7 @@ export function createSpeechRecognition(
   if (!Ctor) return null
   const recognition = new Ctor()
   recognition.lang = locale
-  recognition.continuous = false
+  recognition.continuous = true
   recognition.interimResults = true
   return recognition
 }

@@ -1,5 +1,11 @@
-import { ArrowRight, RotateCcw, Send } from '@/components/ui/Icon'
-import { useEffect } from 'react'
+import {
+  ArrowRight,
+  Pencil,
+  RotateCcw,
+  Send,
+  Volume2,
+} from '@/components/ui/Icon'
+import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Alert, PageHeader } from '@/components/ui/Feedback'
@@ -10,8 +16,15 @@ import { VoiceWaveform } from '@/components/voice/VoiceWaveform'
 import { useVoiceEngine } from '@/hooks/useVoiceEngine'
 import { useLanguage } from '@/i18n/language'
 import { languageNames, type Message } from '@/i18n/messages'
-import { resolveVoiceIntent } from '@/services/intentRegistry'
-import { getVoiceCapabilities, stopSpeaking } from '@/services/voiceService'
+import {
+  resolveVoiceIntent,
+  splitComplaintAndConfirmation,
+} from '@/services/intentRegistry'
+import {
+  getVoiceCapabilities,
+  speakText,
+  stopSpeaking,
+} from '@/services/voiceService'
 import { useDraftStore } from '@/store/useDraftStore'
 import { useSettingsStore } from '@/store/useSettingsStore'
 import { complaintCategories, type ComplaintCategory } from '@/types/complaint'
@@ -22,6 +35,7 @@ export function ReportPage() {
   const [searchParams] = useSearchParams()
   const voicePlaybackEnabled = useSettingsStore((s) => s.voicePlaybackEnabled)
   const capabilities = getVoiceCapabilities()
+  const transcriptInputRef = useRef<HTMLTextAreaElement | null>(null)
 
   const {
     draft,
@@ -32,9 +46,12 @@ export function ReportPage() {
     resetDraft,
   } = useDraftStore()
 
+  const processTextInputRef = useRef<(rawText: string) => void>(() => {})
+
   const {
     supported,
     state,
+    isReconnecting,
     interim,
     finalTranscript: typedInput,
     setFinalTranscript: setTypedInput,
@@ -42,7 +59,107 @@ export function ReportPage() {
     startListening,
     stopListening,
     speakResponse,
-  } = useVoiceEngine(locale, voicePlaybackEnabled)
+    reset: resetVoiceEngine,
+  } = useVoiceEngine(locale, voicePlaybackEnabled, {
+    onFinalTranscriptReady: (completeText) => {
+      processTextInputRef.current(completeText)
+    },
+  })
+
+  const processTextInput = useCallback(
+    (rawText: string) => {
+      const text = rawText.trim()
+      if (!text) return
+
+      const { complaintText, hasConfirmation } =
+        splitComplaintAndConfirmation(text)
+
+      if (hasConfirmation && complaintText) {
+        const result = submitTurn(complaintText, locale)
+        setTypedInput('')
+        speakResponse(result.assistantReply)
+        if (!result.isEmergency) {
+          if (useDraftStore.getState().draft.location.confirmed) {
+            navigate('/report/review')
+          } else {
+            navigate('/report/location')
+          }
+        }
+        return
+      }
+
+      const intent = resolveVoiceIntent(text)
+      setTypedInput('')
+
+      switch (intent.type) {
+        case 'stop_speaking':
+          stopSpeaking()
+          return
+        case 'change_language':
+          setLocale(intent.locale)
+          return
+        case 'change_location':
+        case 'use_current_location':
+        case 'enter_address_manually':
+        case 'search_landmark':
+          navigate('/report/location')
+          return
+        case 'confirm_location':
+        case 'which_department':
+        case 'open_portal':
+          if (draft.location.confirmed) {
+            navigate('/report/review')
+          } else if (draft.description) {
+            navigate('/report/location')
+          }
+          return
+        case 'show_complaints':
+        case 'check_status':
+          navigate('/complaints')
+          return
+        case 'read_summary':
+          if (draft.description) {
+            speakResponse(draft.description)
+          }
+          return
+        case 'confirm_complaint':
+          if (draft.location.confirmed) {
+            navigate('/report/review')
+          } else if (draft.description) {
+            navigate('/report/location')
+          }
+          return
+        case 'cancel_report':
+          resetVoiceEngine()
+          resetDraft(locale)
+          return
+        case 'switch_to_text':
+          stopListening()
+          return
+        case 'complaint_input': {
+          const result = submitTurn(intent.text, locale)
+          speakResponse(result.assistantReply)
+        }
+      }
+    },
+    [
+      draft.description,
+      draft.location.confirmed,
+      locale,
+      navigate,
+      resetDraft,
+      resetVoiceEngine,
+      setLocale,
+      setTypedInput,
+      speakResponse,
+      stopListening,
+      submitTurn,
+    ],
+  )
+
+  useEffect(() => {
+    processTextInputRef.current = processTextInput
+  }, [processTextInput])
 
   useEffect(() => {
     if (searchParams.get('autostart') === '1' && supported) {
@@ -53,66 +170,24 @@ export function ReportPage() {
   }, [])
 
   const handleSend = () => {
-    const text = typedInput.trim()
-    if (!text) return
-
-    const intent = resolveVoiceIntent(text)
-    setTypedInput('')
-
-    switch (intent.type) {
-      case 'stop_speaking':
-        stopSpeaking()
-        return
-      case 'change_language':
-        setLocale(intent.locale)
-        return
-      case 'change_location':
-      case 'use_current_location':
-      case 'enter_address_manually':
-      case 'search_landmark':
-        navigate('/report/location')
-        return
-      case 'confirm_location':
-      case 'which_department':
-      case 'open_portal':
-        if (draft.location.confirmed) {
-          navigate('/report/review')
-        } else if (draft.description) {
-          navigate('/report/location')
-        }
-        return
-      case 'show_complaints':
-      case 'check_status':
-        navigate('/complaints')
-        return
-      case 'read_summary':
-        if (draft.description) {
-          speakResponse(draft.description)
-        }
-        return
-      case 'confirm_complaint':
-        if (draft.location.confirmed) {
-          navigate('/report/review')
-        } else if (draft.description) {
-          navigate('/report/location')
-        }
-        return
-      case 'cancel_report':
-        resetDraft(locale)
-        return
-      case 'switch_to_text':
-        stopListening()
-        return
-      case 'complaint_input': {
-        const result = submitTurn(intent.text, locale)
-        speakResponse(result.assistantReply)
-      }
-    }
+    processTextInput(typedInput)
   }
 
   const canProceed =
     draft.description.trim().length > 0 ||
     draft.originalTranscript.trim().length > 0
+
+  const waveformLabel = !supported
+    ? t('voiceUnavailable')
+    : isReconnecting
+      ? t('voiceReconnecting')
+      : state === 'listening'
+        ? t('voiceListening')
+        : state === 'processing'
+          ? t('voiceProcessingComplaint')
+          : canProceed
+            ? t('voiceInfoReady')
+            : t(state)
 
   return (
     <div lang={locale} className="space-y-6">
@@ -162,12 +237,17 @@ export function ReportPage() {
               state={
                 state === 'listening'
                   ? 'active'
-                  : state === 'processing'
+                  : state === 'processing' || isReconnecting
                     ? 'processing'
                     : 'idle'
               }
-              label={t(state)}
+              label={waveformLabel}
             />
+            {state === 'listening' && (
+              <p className="text-xs font-medium text-primary">
+                {t('voiceContinueSpeaking')}
+              </p>
+            )}
             <p className="text-sm text-muted">
               {capabilities.remoteAudioNotice}
             </p>
@@ -175,9 +255,37 @@ export function ReportPage() {
 
           {canProceed && (
             <div className="civic-panel space-y-4">
-              <h2 className="text-base font-semibold text-primary">
-                {t('extractedInfo')}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-base font-semibold text-primary">
+                  {t('extractedInfo')}
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      const editable =
+                        draft.originalTranscript || draft.description
+                      if (editable) setTypedInput(editable)
+                      transcriptInputRef.current?.focus()
+                    }}
+                  >
+                    <Pencil size={15} aria-hidden="true" />
+                    <span>{t('editComplaintBtn')}</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() =>
+                      speakText(
+                        draft.description || draft.originalTranscript,
+                        locale,
+                      )
+                    }
+                  >
+                    <Volume2 size={15} aria-hidden="true" />
+                    <span>{t('readAloud')}</span>
+                  </Button>
+                </div>
+              </div>
 
               <dl className="grid gap-3 border-y border-border py-3 text-sm sm:grid-cols-2">
                 <div>
@@ -252,6 +360,7 @@ export function ReportPage() {
         <div className="civic-col-7 space-y-6">
           <div className="civic-panel space-y-4">
             <Textarea
+              ref={transcriptInputRef}
               label={t('transcript')}
               value={typedInput}
               onChange={(e) => setTypedInput(e.target.value)}
@@ -266,8 +375,8 @@ export function ReportPage() {
               <Button
                 variant="ghost"
                 onClick={() => {
+                  resetVoiceEngine()
                   resetDraft(locale)
-                  setTypedInput('')
                 }}
               >
                 <RotateCcw size={16} aria-hidden="true" />

@@ -1,12 +1,39 @@
 import type { ComplaintStatus } from '@/components/complaints/status'
-import type { ComplaintDraft, ComplaintRecord } from '@/types/complaint'
-import { apiFetch, ensureGuestSession } from './api/apiClient'
+import type {
+  ComplaintDraft,
+  ComplaintRecord,
+  EvidenceMetadata,
+} from '@/types/complaint'
+import { apiFetch, ApiRequestError, ensureGuestSession } from './api/apiClient'
 import { loadEvidenceFile } from './evidenceStorage'
+
+export class EvidenceUploadError extends Error {
+  readonly complaintId: string
+  readonly evidenceId: string
+  readonly status?: number
+
+  constructor(
+    complaintId: string,
+    evidenceId: string,
+    message: string,
+    status?: number,
+  ) {
+    super(message)
+    this.name = 'EvidenceUploadError'
+    this.complaintId = complaintId
+    this.evidenceId = evidenceId
+    this.status = status
+  }
+}
 
 export interface ComplaintRepository {
   list(): Promise<ComplaintRecord[]>
   getById(id: string): Promise<ComplaintRecord | null>
   createFromDraft(draft: ComplaintDraft): Promise<ComplaintRecord>
+  uploadEvidence(
+    complaintId: string,
+    evidenceId: string,
+  ): Promise<EvidenceMetadata | null>
   updateStatus(
     id: string,
     status: ComplaintStatus,
@@ -30,6 +57,63 @@ export class ApiComplaintRepository implements ComplaintRepository {
         `/api/v1/complaints/${encodeURIComponent(id)}`,
       )
       return data.complaint
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 404) {
+        return null
+      }
+      throw err
+    }
+  }
+
+  async uploadEvidence(
+    complaintId: string,
+    evidenceId: string,
+  ): Promise<EvidenceMetadata | null> {
+    const file = await loadEvidenceFile(evidenceId)
+    if (!file) return null
+
+    const form = new FormData()
+    form.append('file', file)
+
+    let res: Response
+    try {
+      res = await fetch(
+        `/api/v1/complaints/${encodeURIComponent(complaintId)}/evidence`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          body: form,
+        },
+      )
+    } catch (err) {
+      throw new EvidenceUploadError(
+        complaintId,
+        evidenceId,
+        err instanceof Error
+          ? err.message
+          : 'Network error while uploading photo evidence.',
+      )
+    }
+
+    if (!res.ok) {
+      let message = `Photo upload failed (${res.status}).`
+      try {
+        const parsed = (await res.json()) as { error?: { message?: string } }
+        if (parsed.error?.message) message = parsed.error.message
+      } catch {
+        // keep default message
+      }
+      throw new EvidenceUploadError(
+        complaintId,
+        evidenceId,
+        message,
+        res.status,
+      )
+    }
+
+    try {
+      const parsed = (await res.json()) as { evidence?: EvidenceMetadata }
+      return parsed.evidence ?? null
     } catch {
       return null
     }
@@ -74,21 +158,14 @@ export class ApiComplaintRepository implements ComplaintRepository {
     )
 
     if (draft.evidence?.id) {
-      const file = await loadEvidenceFile(draft.evidence.id)
-      if (file) {
-        const form = new FormData()
-        form.append('file', file)
-        try {
-          await fetch(
-            `/api/v1/complaints/${encodeURIComponent(res.complaint.id)}/evidence`,
-            {
-              method: 'POST',
-              credentials: 'include',
-              body: form,
-            },
-          )
-        } catch {
-          // Evidence upload failure does not roll back the created complaint
+      const uploaded = await this.uploadEvidence(
+        res.complaint.id,
+        draft.evidence.id,
+      )
+      if (uploaded) {
+        return {
+          ...res.complaint,
+          evidence: uploaded,
         }
       }
     }

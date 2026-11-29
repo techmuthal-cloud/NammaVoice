@@ -7,16 +7,22 @@ import {
   type ComplaintStatus,
 } from '@/components/complaints/status'
 import { Button } from '@/components/ui/Button'
-import { EmptyState, PageHeader, Skeleton } from '@/components/ui/Feedback'
+import {
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  Skeleton,
+} from '@/components/ui/Feedback'
 import { Select } from '@/components/ui/Fields'
 import { useLanguage } from '@/i18n/language'
+import type { Message } from '@/i18n/messages'
 import { useComplaintsStore } from '@/store/useComplaintsStore'
 import { complaintCategories } from '@/types/complaint'
 
 export function ComplaintsPage() {
   const { locale, t } = useLanguage()
   const navigate = useNavigate()
-  const { complaints, loading, loadComplaints } = useComplaintsStore()
+  const { complaints, loading, error, loadComplaints } = useComplaintsStore()
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [statusFilter, setStatusFilter] = useState<string>('all')
 
@@ -44,33 +50,33 @@ export function ComplaintsPage() {
         </PageHeader>
         <Button variant="outline" onClick={() => navigate('/map')}>
           <MapPin size={16} aria-hidden="true" />
-          <span>Complaint map</span>
+          <span>{t('complaintMapBtn')}</span>
         </Button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
-          label="Filter by category"
+          label={t('filterCategoryLabel')}
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
         >
-          <option value="all">All categories</option>
+          <option value="all">{t('allCategories')}</option>
           {complaintCategories.map((cat) => (
             <option key={cat} value={cat}>
-              {cat}
+              {t(`cat_${cat}` as Message)}
             </option>
           ))}
         </Select>
 
         <Select
-          label="Filter by status"
+          label={t('filterStatusLabel')}
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
         >
-          <option value="all">All statuses</option>
+          <option value="all">{t('allStatuses')}</option>
           {(Object.keys(statusTones) as ComplaintStatus[]).map((st) => (
             <option key={st} value={st}>
-              {st}
+              {t(`status_${st}` as Message)}
             </option>
           ))}
         </Select>
@@ -81,6 +87,13 @@ export function ComplaintsPage() {
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
         </div>
+      ) : error ? (
+        <ErrorState
+          title={t('loadComplaintsError')}
+          onRetry={() => void loadComplaints()}
+        >
+          <p>{error}</p>
+        </ErrorState>
       ) : filtered.length === 0 ? (
         <EmptyState
           title={t('noComplaintsTitle')}
@@ -104,12 +117,12 @@ export function ComplaintsPage() {
               <ComplaintCard
                 complaint={{
                   reference: item.reference,
-                  category: item.category,
+                  category: t(`cat_${item.category}` as Message),
                   title: item.title,
                   location:
                     item.location.landmark ||
                     item.location.address ||
-                    'Location recorded',
+                    t('locationRecorded'),
                   createdAt: item.createdAt,
                   status: item.status,
                   submissionMode: item.submissionMode,

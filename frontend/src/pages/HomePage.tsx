@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ComplaintCard } from '@/components/complaints/ComplaintCard'
 import { Button } from '@/components/ui/Button'
+import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { VoiceButton } from '@/components/voice/VoiceButton'
 import { useLanguage } from '@/i18n/language'
 import type { Message } from '@/i18n/messages'
@@ -16,6 +17,8 @@ export function HomePage() {
   const { locale, t } = useLanguage()
   const navigate = useNavigate()
   const complaints = useComplaintsStore((s) => s.complaints)
+  const loading = useComplaintsStore((s) => s.loading)
+  const error = useComplaintsStore((s) => s.error)
   const loadComplaints = useComplaintsStore((s) => s.loadComplaints)
 
   useEffect(() => {
@@ -95,22 +98,41 @@ export function HomePage() {
         </section>
       </div>
 
-      {recent.length > 0 && (
-        <section
-          className="space-y-4 border-t border-border pt-6"
-          aria-label={t('recentTitle')}
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-primary">
-              {t('recentTitle')}
-            </h2>
+      <section
+        className="space-y-4 border-t border-border pt-6"
+        aria-label={t('recentTitle')}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-primary">
+            {t('recentTitle')}
+          </h2>
+          {recent.length > 0 && (
             <Link
               to="/complaints"
               className="text-sm font-semibold text-primary underline underline-offset-4"
             >
               {t('viewAll')}
             </Link>
+          )}
+        </div>
+
+        {loading && complaints.length === 0 ? (
+          <div className="civic-grid">
+            <Skeleton className="civic-col-4 h-24 w-full" />
+            <Skeleton className="civic-col-4 h-24 w-full" />
           </div>
+        ) : error && complaints.length === 0 ? (
+          <ErrorState
+            title={t('loadComplaintsError')}
+            onRetry={() => void loadComplaints()}
+          >
+            <p>{error}</p>
+          </ErrorState>
+        ) : recent.length === 0 ? (
+          <EmptyState title={t('noComplaintsTitle')}>
+            <p>{t('noComplaintsDetail')}</p>
+          </EmptyState>
+        ) : (
           <div className="civic-grid">
             {recent.map((item) => (
               <Link
@@ -135,8 +157,8 @@ export function HomePage() {
               </Link>
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   )
 }
