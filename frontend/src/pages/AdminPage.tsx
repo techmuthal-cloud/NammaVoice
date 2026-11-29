@@ -47,16 +47,12 @@ interface AdminComplaintItem {
 
 interface AdminMapItem {
   id: string
-  reference: string
-  category: string
-  title: string
+  reference_id: string
+  category_id: string
   status: ComplaintStatus
-  location: {
-    latitude?: number
-    longitude?: number
-    landmark?: string
-    address?: string
-  }
+  latitude: number | null
+  longitude: number | null
+  city: string | null
 }
 
 export function AdminPage() {
@@ -96,14 +92,16 @@ export function AdminPage() {
         {},
         false,
       ),
-      apiFetch<{ items: AdminMapItem[] }>('/api/v1/admin/map', {}, false).catch(
-        () => ({ items: [] as AdminMapItem[] }),
-      ),
+      apiFetch<{ markers: AdminMapItem[] }>(
+        '/api/v1/admin/map',
+        {},
+        false,
+      ).catch(() => ({ markers: [] as AdminMapItem[] })),
     ])
     return {
       complaints: listRes.complaints,
       analytics: analyticsRes.analytics,
-      mapItems: mapRes.items,
+      mapItems: mapRes.markers ?? [],
     }
   }, [categoryFilter, debouncedSearch, statusFilter])
 
@@ -183,19 +181,15 @@ export function AdminPage() {
 
   const markers: MapMarkerItem[] = useMemo(() => {
     return mapItems
-      .filter(
-        (m) =>
-          m.location.latitude !== undefined &&
-          m.location.longitude !== undefined,
-      )
+      .filter((m) => m.latitude !== null && m.longitude !== null)
       .map((m) => ({
         id: m.id,
-        latitude: m.location.latitude!,
-        longitude: m.location.longitude!,
-        label: `${m.reference} · ${m.title}`,
+        latitude: m.latitude!,
+        longitude: m.longitude!,
+        label: `${m.reference_id} · ${m.city ?? t(`cat_${m.category_id}` as Message)}`,
         status: m.status,
       }))
-  }, [mapItems])
+  }, [mapItems, t])
 
   const mapCenter: [number, number] =
     markers[0] !== undefined
