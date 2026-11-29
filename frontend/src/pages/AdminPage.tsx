@@ -65,6 +65,7 @@ export function AdminPage() {
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null)
   const [mapItems, setMapItems] = useState<AdminMapItem[]>([])
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [statusNotes, setStatusNotes] = useState<Record<string, string>>({})
@@ -73,11 +74,16 @@ export function AdminPage() {
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 250)
+    return () => clearTimeout(timer)
+  }, [search])
+
   const fetchAdminSnapshot = useCallback(async () => {
     const params = new URLSearchParams()
     if (statusFilter !== 'all') params.set('status', statusFilter)
     if (categoryFilter !== 'all') params.set('category', categoryFilter)
-    if (search.trim()) params.set('search', search.trim())
+    if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim())
 
     const [listRes, analyticsRes, mapRes] = await Promise.all([
       apiFetch<{ complaints: AdminComplaintItem[] }>(
@@ -99,7 +105,7 @@ export function AdminPage() {
       analytics: analyticsRes.analytics,
       mapItems: mapRes.items,
     }
-  }, [categoryFilter, search, statusFilter])
+  }, [categoryFilter, debouncedSearch, statusFilter])
 
   const refreshNow = useCallback(async () => {
     setLoading(true)
@@ -143,11 +149,12 @@ export function AdminPage() {
     }
   }, [fetchAdminSnapshot])
 
-  // Auto-poll every 15s so new citizen submissions appear automatically
+  // Auto-poll every 30s when tab is visible so new citizen submissions appear automatically
   useEffect(() => {
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
       void refreshNow()
-    }, 15000)
+    }, 30000)
     return () => clearInterval(timer)
   }, [refreshNow])
 

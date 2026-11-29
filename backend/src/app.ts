@@ -54,7 +54,7 @@ export async function buildApp(
   })
 
   await app.register(rateLimit, {
-    max: config.nodeEnv === 'test' ? 1000 : 120,
+    max: config.nodeEnv === 'production' ? 120 : 1000,
     timeWindow: '1 minute',
   })
 
@@ -107,6 +107,27 @@ export async function buildApp(
           code: error.code,
           message: error.message,
           details: error.details,
+        },
+      })
+    }
+
+    const fastifyErr = error as {
+      statusCode?: number
+      code?: string
+      message?: string
+    }
+    if (
+      typeof fastifyErr.statusCode === 'number' &&
+      fastifyErr.statusCode >= 400 &&
+      fastifyErr.statusCode < 500
+    ) {
+      return reply.status(fastifyErr.statusCode).send({
+        error: {
+          code:
+            fastifyErr.statusCode === 429
+              ? 'RATE_LIMITED'
+              : (fastifyErr.code ?? 'BAD_REQUEST'),
+          message: fastifyErr.message || 'Request could not be processed.',
         },
       })
     }
