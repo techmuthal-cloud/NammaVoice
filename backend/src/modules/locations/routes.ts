@@ -67,6 +67,97 @@ const localDirectory: LocationSearchResult[] = [
     jurisdictionStatus: 'candidate',
     source: 'local_karnataka_directory',
   },
+  {
+    label: 'Whitefield, Bengaluru, Karnataka',
+    address: 'ITPL Main Road, Whitefield, Bengaluru, Karnataka 560066',
+    landmark: 'Whitefield Hope Farm Junction',
+    city: 'Bengaluru',
+    district: 'Bengaluru Urban',
+    state: 'Karnataka',
+    postalCode: '560066',
+    latitude: 12.9698,
+    longitude: 77.75,
+    jurisdictionStatus: 'candidate',
+    source: 'local_karnataka_directory',
+  },
+  {
+    label: 'Jayanagar, Bengaluru, Karnataka',
+    address: '4th Block, Jayanagar, Bengaluru, Karnataka 560011',
+    landmark: 'Jayanagar Shopping Complex',
+    city: 'Bengaluru',
+    district: 'Bengaluru Urban',
+    state: 'Karnataka',
+    postalCode: '560011',
+    latitude: 12.9299,
+    longitude: 77.5838,
+    jurisdictionStatus: 'candidate',
+    source: 'local_karnataka_directory',
+  },
+  {
+    label: 'Malleswaram, Bengaluru, Karnataka',
+    address: 'Sampige Road, Malleswaram, Bengaluru, Karnataka 560003',
+    landmark: 'Malleswaram 8th Cross',
+    city: 'Bengaluru',
+    district: 'Bengaluru Urban',
+    state: 'Karnataka',
+    postalCode: '560003',
+    latitude: 13.0031,
+    longitude: 77.5643,
+    jurisdictionStatus: 'candidate',
+    source: 'local_karnataka_directory',
+  },
+  {
+    label: 'Electronic City, Bengaluru, Karnataka',
+    address: 'Hosur Road, Electronic City Phase 1, Bengaluru, Karnataka 560100',
+    landmark: 'Electronic City Toll Gate',
+    city: 'Bengaluru',
+    district: 'Bengaluru Urban',
+    state: 'Karnataka',
+    postalCode: '560100',
+    latitude: 12.8452,
+    longitude: 77.6602,
+    jurisdictionStatus: 'candidate',
+    source: 'local_karnataka_directory',
+  },
+  {
+    label: 'Hebbal, Bengaluru, Karnataka',
+    address: 'Bellary Road, Hebbal, Bengaluru, Karnataka 560024',
+    landmark: 'Hebbal Flyover',
+    city: 'Bengaluru',
+    district: 'Bengaluru Urban',
+    state: 'Karnataka',
+    postalCode: '560024',
+    latitude: 13.0358,
+    longitude: 77.597,
+    jurisdictionStatus: 'candidate',
+    source: 'local_karnataka_directory',
+  },
+  {
+    label: 'Mangaluru, Dakshina Kannada, Karnataka',
+    address: 'Hampankatta, Mangaluru, Karnataka 575001',
+    landmark: 'Hampankatta Circle',
+    city: 'Mangaluru',
+    district: 'Dakshina Kannada',
+    state: 'Karnataka',
+    postalCode: '575001',
+    latitude: 12.8698,
+    longitude: 74.843,
+    jurisdictionStatus: 'candidate',
+    source: 'local_karnataka_directory',
+  },
+  {
+    label: 'Hubballi, Dharwad, Karnataka',
+    address: 'Lamington Road, Hubballi, Karnataka 580020',
+    landmark: 'Channamma Circle',
+    city: 'Hubballi',
+    district: 'Dharwad',
+    state: 'Karnataka',
+    postalCode: '580020',
+    latitude: 15.3647,
+    longitude: 75.124,
+    jurisdictionStatus: 'candidate',
+    source: 'local_karnataka_directory',
+  },
 ]
 
 function inferKarnatakaCityFromCoords(
@@ -129,6 +220,100 @@ function inferFromText(text: string): {
   }
 }
 
+interface NominatimResult {
+  display_name?: string
+  lat?: string
+  lon?: string
+  name?: string
+  address?: {
+    road?: string
+    suburb?: string
+    neighbourhood?: string
+    city?: string
+    town?: string
+    village?: string
+    state_district?: string
+    county?: string
+    state?: string
+    postcode?: string
+  }
+}
+
+async function searchNominatim(query: string): Promise<LocationSearchResult[]> {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=in&q=${encodeURIComponent(query)}`
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'NammaVoice-Civic-Prototype/1.0' },
+      signal: AbortSignal.timeout(3500),
+    })
+    if (!res.ok) return []
+    const items = (await res.json()) as NominatimResult[]
+    return items
+      .filter((item) => item.lat && item.lon)
+      .map((item) => {
+        const addr = item.address ?? {}
+        const city = addr.city || addr.town || addr.village || ''
+        const district = addr.state_district || addr.county || city
+        const state = addr.state || ''
+        const landmark =
+          item.name ||
+          addr.neighbourhood ||
+          addr.suburb ||
+          addr.road ||
+          city ||
+          query
+        return {
+          label: item.display_name || `${landmark}, ${city}`,
+          address:
+            item.display_name ||
+            [addr.road, addr.suburb, city, state].filter(Boolean).join(', '),
+          landmark,
+          city,
+          district,
+          state,
+          postalCode: addr.postcode,
+          latitude: Number(item.lat),
+          longitude: Number(item.lon),
+          jurisdictionStatus:
+            city && state ? ('candidate' as const) : ('unknown' as const),
+          source: 'nominatim' as const,
+        }
+      })
+  } catch {
+    return []
+  }
+}
+
+async function reverseNominatim(lat: number, lng: number) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=${lat}&lon=${lng}`
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'NammaVoice-Civic-Prototype/1.0' },
+      signal: AbortSignal.timeout(3500),
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as NominatimResult
+    const addr = data.address ?? {}
+    const city = addr.city || addr.town || addr.village || ''
+    const district = addr.state_district || addr.county || city
+    const state = addr.state || ''
+    const landmark =
+      data.name || addr.neighbourhood || addr.suburb || addr.road || ''
+    return {
+      address:
+        data.display_name ||
+        [addr.road, addr.suburb, city, state].filter(Boolean).join(', '),
+      landmark,
+      city,
+      district,
+      state,
+      postalCode: addr.postcode || '',
+    }
+  } catch {
+    return null
+  }
+}
+
 export function registerLocationRoutes(
   app: FastifyInstance,
   db: Database,
@@ -154,14 +339,18 @@ export function registerLocationRoutes(
         )
       }
       const q = parsed.data.q.toLowerCase()
-      const results = localDirectory.filter(
+      const localResults = localDirectory.filter(
         (item) =>
           item.label.toLowerCase().includes(q) ||
           item.address.toLowerCase().includes(q) ||
           item.landmark.toLowerCase().includes(q) ||
           item.city.toLowerCase().includes(q),
       )
-      return { results }
+      if (localResults.length > 0 || config.nodeEnv === 'test') {
+        return { results: localResults }
+      }
+      const remoteResults = await searchNominatim(parsed.data.q)
+      return { results: remoteResults }
     },
   )
 
@@ -177,17 +366,27 @@ export function registerLocationRoutes(
     }
     const { latitude, longitude } = parsed.data
     const inferred = inferKarnatakaCityFromCoords(latitude, longitude)
+    const osm =
+      config.nodeEnv === 'test'
+        ? null
+        : await reverseNominatim(latitude, longitude)
+
+    const city = osm?.city || inferred?.city || ''
+    const district = osm?.district || inferred?.district || ''
+    const state = osm?.state || inferred?.state || ''
 
     return {
       location: {
         latitude,
         longitude,
-        city: inferred?.city ?? '',
-        district: inferred?.district ?? '',
-        state: inferred?.state ?? '',
-        jurisdictionStatus: inferred
-          ? ('candidate' as const)
-          : ('unknown' as const),
+        address: osm?.address ?? '',
+        landmark: osm?.landmark ?? '',
+        city,
+        district,
+        state,
+        postalCode: osm?.postalCode ?? '',
+        jurisdictionStatus:
+          city && state ? ('candidate' as const) : ('unknown' as const),
       },
     }
   })

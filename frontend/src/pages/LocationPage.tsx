@@ -35,6 +35,7 @@ export function LocationPage() {
     useDraftStore()
 
   const [searchQuery, setSearchQuery] = useState('')
+  const [searchLoading, setSearchLoading] = useState(false)
   const [searchResults, setSearchResults] = useState<LocationSearchResult[]>([])
   const [searchError, setSearchError] = useState<string | null>(null)
   const [gpsLoading, setGpsLoading] = useState(false)
@@ -67,9 +68,12 @@ export function LocationPage() {
     try {
       const res = await apiFetch<{
         location: {
+          address?: string
+          landmark?: string
           city: string
           district: string
           state: string
+          postalCode?: string
           jurisdictionStatus: JurisdictionStatus
         }
       }>(
@@ -81,10 +85,22 @@ export function LocationPage() {
         },
         false,
       )
+      const currentAddress = draft.location.address.trim()
+      const shouldFillAddress =
+        !currentAddress || currentAddress.startsWith('GPS ')
       updateLocation({
+        address:
+          shouldFillAddress && res.location.address
+            ? res.location.address
+            : draft.location.address,
+        landmark:
+          !draft.location.landmark.trim() && res.location.landmark
+            ? res.location.landmark
+            : draft.location.landmark,
         city: res.location.city || undefined,
         district: res.location.district || undefined,
         state: res.location.state || undefined,
+        postalCode: res.location.postalCode || undefined,
         jurisdictionStatus: res.location.jurisdictionStatus,
       })
     } catch {
@@ -96,6 +112,7 @@ export function LocationPage() {
     const q = searchQuery.trim()
     if (q.length < 2) return
     setSearchError(null)
+    setSearchLoading(true)
     try {
       const res = await apiFetch<{ results: LocationSearchResult[] }>(
         `/api/v1/locations/search?q=${encodeURIComponent(q)}`,
@@ -108,6 +125,8 @@ export function LocationPage() {
       }
     } catch {
       setSearchError(t('mapFallbackDetail'))
+    } finally {
+      setSearchLoading(false)
     }
   }
 
@@ -147,8 +166,9 @@ export function LocationPage() {
             `GPS ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
           jurisdictionStatus: 'candidate',
         })
-        setGpsLoading(false)
-        void resolveReverseAndJurisdiction(latitude, longitude)
+        void resolveReverseAndJurisdiction(latitude, longitude).finally(() => {
+          setGpsLoading(false)
+        })
       },
       () => {
         setGpsLoading(false)
@@ -236,11 +256,25 @@ export function LocationPage() {
                   label={t('searchLocationPlaceholder')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      void handleSearch()
+                    }
+                  }}
                   placeholder={t('searchLocationPlaceholder')}
                 />
               </div>
-              <Button variant="secondary" onClick={() => void handleSearch()}>
-                <Search size={16} aria-hidden="true" />
+              <Button
+                variant="secondary"
+                onClick={() => void handleSearch()}
+                disabled={searchLoading || searchQuery.trim().length < 2}
+              >
+                {searchLoading ? (
+                  <Spinner label={t('processing')} />
+                ) : (
+                  <Search size={16} aria-hidden="true" />
+                )}
                 <span>{t('searchBtn')}</span>
               </Button>
             </div>
