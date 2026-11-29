@@ -12,8 +12,10 @@ export class ApiRequestError extends Error {
 }
 
 let sessionPromise: Promise<void> | null = null
+let sessionReady = false
 
-export async function ensureGuestSession(): Promise<void> {
+export async function ensureGuestSession(force = false): Promise<void> {
+  if (sessionReady && !force) return
   if (!sessionPromise) {
     sessionPromise = fetch('/api/v1/session', {
       method: 'POST',
@@ -21,14 +23,18 @@ export async function ensureGuestSession(): Promise<void> {
     })
       .then((res) => {
         if (!res.ok) {
+          sessionReady = false
           throw new ApiRequestError(
             res.status,
-            'SESSION_ERROR',
+            res.status === 429 ? 'RATE_LIMITED' : 'SESSION_ERROR',
             res.status >= 500
               ? 'Backend API is unavailable on port 4000. Start the backend server and retry.'
-              : 'Could not initialize guest session.',
+              : res.status === 429
+                ? 'Too many requests. Please wait a moment and click Retry.'
+                : 'Could not initialize guest session.',
           )
         }
+        sessionReady = true
       })
       .finally(() => {
         sessionPromise = null
@@ -48,7 +54,8 @@ export async function apiFetch<T>(
   })
 
   if (res.status === 401 && retryOnAuth) {
-    await ensureGuestSession()
+    sessionReady = false
+    await ensureGuestSession(true)
     return apiFetch<T>(path, init, false)
   }
 
