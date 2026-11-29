@@ -1,4 +1,4 @@
-import { CheckCircle2, ClipboardList, House } from 'lucide-react'
+import { CheckCircle2, ClipboardList, House } from '@/components/ui/Icon'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'

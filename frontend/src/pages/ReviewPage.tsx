@@ -6,7 +6,7 @@ import {
   Download,
   ExternalLink,
   Volume2,
-} from 'lucide-react'
+} from '@/components/ui/Icon'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
@@ -165,7 +165,7 @@ export function ReviewPage() {
   }
 
   return (
-    <div lang={locale} className="mx-auto max-w-2xl space-y-6">
+    <div lang={locale} className="space-y-6">
       <PageHeader title={t('reviewTitle')}>
         <p>{t('reviewSubtitle')}</p>
       </PageHeader>
@@ -181,137 +181,153 @@ export function ReviewPage() {
         </Alert>
       )}
 
-      <Card className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Badge tone="neutral">{t('internal')}</Badge>
-          <Button variant="ghost" onClick={handleReadAloud}>
-            <Volume2 size={16} aria-hidden="true" />
-            <span>{t('readAloud')}</span>
-          </Button>
-        </div>
+      <div className="civic-grid items-start">
+        <div className="civic-col-7 space-y-5">
+          <Card className="space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Badge tone="neutral">{t('internal')}</Badge>
+              <Button variant="ghost" onClick={handleReadAloud}>
+                <Volume2 size={16} aria-hidden="true" />
+                <span>{t('readAloud')}</span>
+              </Button>
+            </div>
 
-        <Select
-          label={t('categoryLabel')}
-          value={draft.category ?? 'other'}
-          onChange={(e) => setCategory(e.target.value as ComplaintCategory)}
-        >
-          {complaintCategories.map((cat) => (
-            <option key={cat} value={cat}>
-              {t(`cat_${cat}` as Message)}
-            </option>
-          ))}
-        </Select>
-
-        <Input
-          label="Title"
-          value={draft.title}
-          onChange={(e) => updateDraftFields({ title: e.target.value })}
-        />
-
-        <Textarea
-          label="Description"
-          value={draft.description}
-          onChange={(e) => updateDraftFields({ description: e.target.value })}
-        />
-
-        <Select
-          label={t('urgencyLabel')}
-          value={draft.urgency}
-          onChange={(e) => setUrgency(e.target.value as UrgencyLevel)}
-        >
-          {urgencyLevels.map((lvl) => (
-            <option key={lvl} value={lvl}>
-              {t(`urg_${lvl}` as Message)}
-            </option>
-          ))}
-        </Select>
-
-        <Input
-          label={t('addressLabel')}
-          value={draft.location.address}
-          onChange={(e) => updateLocation({ address: e.target.value })}
-        />
-
-        <Input
-          label={t('landmarkLabel')}
-          value={draft.location.landmark}
-          onChange={(e) => updateLocation({ landmark: e.target.value })}
-        />
-
-        {evidenceUrl && (
-          <div className="space-y-2">
-            <strong className="text-sm">{t('evidence')}</strong>
-            <img
-              src={evidenceUrl}
-              alt={t('photoPreview')}
-              className="max-h-56 rounded-lg border border-border object-contain"
-            />
-          </div>
-        )}
-      </Card>
-
-      <Card className="space-y-3 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-primary">
-            {t('authoritySectionTitle')}
-          </h2>
-          {routing?.verified && (
-            <Badge tone="success">{t('verifiedPortalLabel')}</Badge>
-          )}
-        </div>
-        <p className="text-sm text-muted">
-          {routing?.reason ?? t('portalDisclaimer')}
-        </p>
-
-        {routing?.authority && (
-          <p className="text-sm">
-            <strong>{routing.authority.name}</strong> ·{' '}
-            {routing.authority.department}
-          </p>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => void handleCopySummary()}>
-            <Copy size={15} aria-hidden="true" />
-            <span>{copied ? t('copiedNotice') : t('copySummaryBtn')}</span>
-          </Button>
-          <Button variant="outline" onClick={handleDownloadSummary}>
-            <Download size={15} aria-hidden="true" />
-            <span>{t('downloadSummaryBtn')}</span>
-          </Button>
-          {routing?.verified && routing.safePortalUrl && (
-            <a
-              href={routing.safePortalUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="ui-button"
-              data-variant="secondary"
+            <Select
+              label={t('categoryLabel')}
+              value={draft.category ?? 'other'}
+              onChange={(e) => setCategory(e.target.value as ComplaintCategory)}
             >
-              <span>{t('openOfficialPortalBtn')}</span>
-              <ExternalLink size={15} aria-hidden="true" />
-            </a>
-          )}
+              {complaintCategories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {t(`cat_${cat}` as Message)}
+                </option>
+              ))}
+            </Select>
+
+            <Input
+              label="Title"
+              value={draft.title}
+              onChange={(e) => updateDraftFields({ title: e.target.value })}
+            />
+
+            <Textarea
+              label="Description"
+              value={draft.description}
+              onChange={(e) =>
+                updateDraftFields({ description: e.target.value })
+              }
+            />
+
+            <Select
+              label={t('urgencyLabel')}
+              value={draft.urgency}
+              onChange={(e) => setUrgency(e.target.value as UrgencyLevel)}
+            >
+              {urgencyLevels.map((lvl) => (
+                <option key={lvl} value={lvl}>
+                  {t(`urg_${lvl}` as Message)}
+                </option>
+              ))}
+            </Select>
+
+            <Input
+              label={t('addressLabel')}
+              value={draft.location.address}
+              onChange={(e) => updateLocation({ address: e.target.value })}
+            />
+
+            <Input
+              label={t('landmarkLabel')}
+              value={draft.location.landmark}
+              onChange={(e) => updateLocation({ landmark: e.target.value })}
+            />
+
+            {evidenceUrl && (
+              <div className="space-y-2">
+                <strong className="text-sm">{t('evidence')}</strong>
+                <img
+                  src={evidenceUrl}
+                  alt={t('photoPreview')}
+                  className="max-h-56 rounded-lg border border-border object-contain"
+                />
+              </div>
+            )}
+          </Card>
         </div>
 
-        {routing?.verified && (
-          <p className="text-xs text-muted">{t('portalDisclaimer')}</p>
-        )}
-      </Card>
+        <div className="civic-col-5 space-y-5">
+          <Card className="space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-primary">
+                {t('authoritySectionTitle')}
+              </h2>
+              {routing?.verified && (
+                <Badge tone="success">{t('verifiedPortalLabel')}</Badge>
+              )}
+            </div>
+            <p className="text-sm text-muted">
+              {routing?.reason ?? t('portalDisclaimer')}
+            </p>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" onClick={() => navigate('/report/location')}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          <span>{t('backToLocation')}</span>
-        </Button>
-        <Button
-          onClick={handleConfirmSubmit}
-          disabled={
-            submitting || !draft.title.trim() || !draft.description.trim()
-          }
-        >
-          <CheckCircle2 size={18} aria-hidden="true" />
-          <span>{submitting ? t('processing') : t('confirmCreateBtn')}</span>
-        </Button>
+            {routing?.authority && (
+              <p className="text-sm">
+                <strong>{routing.authority.name}</strong> ·{' '}
+                {routing.authority.department}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() => void handleCopySummary()}
+              >
+                <Copy size={15} aria-hidden="true" />
+                <span>{copied ? t('copiedNotice') : t('copySummaryBtn')}</span>
+              </Button>
+              <Button variant="outline" onClick={handleDownloadSummary}>
+                <Download size={15} aria-hidden="true" />
+                <span>{t('downloadSummaryBtn')}</span>
+              </Button>
+              {routing?.verified && routing.safePortalUrl && (
+                <a
+                  href={routing.safePortalUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ui-button"
+                  data-variant="secondary"
+                >
+                  <span>{t('openOfficialPortalBtn')}</span>
+                  <ExternalLink size={15} aria-hidden="true" />
+                </a>
+              )}
+            </div>
+
+            {routing?.verified && (
+              <p className="text-xs text-muted">{t('portalDisclaimer')}</p>
+            )}
+          </Card>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              variant="ghost"
+              onClick={() => navigate('/report/location')}
+            >
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>{t('backToLocation')}</span>
+            </Button>
+            <Button
+              onClick={handleConfirmSubmit}
+              disabled={
+                submitting || !draft.title.trim() || !draft.description.trim()
+              }
+            >
+              <CheckCircle2 size={18} aria-hidden="true" />
+              <span>
+                {submitting ? t('processing') : t('confirmCreateBtn')}
+              </span>
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   )

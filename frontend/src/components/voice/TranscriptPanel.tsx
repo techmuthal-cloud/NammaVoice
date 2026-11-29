@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react'
+import { FileText } from '@/components/ui/Icon'
 import { useLanguage } from '@/i18n/language'
 import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Fields'

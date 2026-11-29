@@ -1,4 +1,4 @@
-import { MapPin, Mic } from 'lucide-react'
+import { MapPin, Mic } from '@/components/ui/Icon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ComplaintCard } from '@/components/complaints/ComplaintCard'

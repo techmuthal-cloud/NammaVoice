@@ -1,4 +1,10 @@
-import { LoaderCircle, Mic, MicOff, Square, Volume2 } from 'lucide-react'
+import {
+  LoaderCircle,
+  Mic,
+  MicOff,
+  Square,
+  Volume2,
+} from '@/components/ui/Icon'
 import { motion, useReducedMotion } from 'motion/react'
 import { useLanguage } from '@/i18n/language'
 

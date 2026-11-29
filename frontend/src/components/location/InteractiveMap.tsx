@@ -1,7 +1,15 @@
-import { MapPin } from 'lucide-react'
+import { MapPin } from '@/components/ui/Icon'
 import { useEffect, useRef, useState } from 'react'
 import { Alert } from '@/components/ui/Feedback'
 import { useLanguage } from '@/i18n/language'
+
+function readCssToken(name: string, fallback: string): string {
+  if (typeof window === 'undefined') return fallback
+  const val = getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim()
+  return val || fallback
+}
 
 export interface MapMarkerItem {
   id: string
@@ -82,7 +90,7 @@ export function InteractiveMap({
 
         if (marker) {
           const pin = new maplibregl.Marker({
-            color: '#163b35',
+            color: readCssToken('--primary', 'currentColor'),
             draggable: draggableMarker,
           })
             .setLngLat(marker)
@@ -101,13 +109,16 @@ export function InteractiveMap({
         }
 
         if (markers && markers.length > 0) {
+          const resolvedColor = readCssToken('--success', 'green')
+          const progressColor = readCssToken('--accent', 'orange')
+          const openColor = readCssToken('--error', 'red')
           for (const item of markers) {
             const color =
               item.status === 'resolved'
-                ? '#23865f'
+                ? resolvedColor
                 : item.status === 'inProgress'
-                  ? '#e8a44a'
-                  : '#b42318'
+                  ? progressColor
+                  : openColor
             const m = new maplibregl.Marker({ color })
               .setLngLat([item.longitude, item.latitude])
               .addTo(map)

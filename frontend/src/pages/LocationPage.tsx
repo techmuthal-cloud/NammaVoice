@@ -2,7 +2,7 @@ import type {
   JurisdictionStatus,
   LocationSearchResult,
 } from '@nammavoice/shared-types'
-import { ArrowLeft, ArrowRight, Crosshair, Search } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Crosshair, Search } from '@/components/ui/Icon'
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { EvidenceUploader } from '@/components/evidence/EvidenceUploader'
@@ -222,180 +222,192 @@ export function LocationPage() {
   }
 
   return (
-    <div lang={locale} className="mx-auto max-w-2xl space-y-6">
+    <div lang={locale} className="space-y-6">
       <PageHeader title={t('locationTitle')}>
         <p>{t('locationSubtitle')}</p>
       </PageHeader>
 
-      <Card className="space-y-4 p-5">
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-0 flex-1">
-            <Input
-              label={t('searchLocationPlaceholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('searchLocationPlaceholder')}
-            />
-          </div>
-          <Button variant="secondary" onClick={() => void handleSearch()}>
-            <Search size={16} aria-hidden="true" />
-            <span>{t('searchBtn')}</span>
-          </Button>
-        </div>
+      <div className="civic-grid items-start">
+        <div className="civic-col-7 space-y-5">
+          <Card className="space-y-4 p-5">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Input
+                  label={t('searchLocationPlaceholder')}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t('searchLocationPlaceholder')}
+                />
+              </div>
+              <Button variant="secondary" onClick={() => void handleSearch()}>
+                <Search size={16} aria-hidden="true" />
+                <span>{t('searchBtn')}</span>
+              </Button>
+            </div>
 
-        {searchError && (
-          <Alert tone="warning" title={t('location')}>
-            {searchError}
-          </Alert>
-        )}
-
-        {searchResults.length > 0 && (
-          <ul
-            aria-label={t('searchBtn')}
-            className="divide-y divide-border rounded-xl border border-border bg-surface"
-          >
-            {searchResults.map((item) => (
-              <li key={item.label}>
-                <button
-                  type="button"
-                  onClick={() => applySearchResult(item)}
-                  className="w-full px-4 py-3 text-left text-sm hover:bg-muted/10"
-                >
-                  <strong className="block text-primary">{item.label}</strong>
-                  <span className="text-xs text-muted">{item.landmark}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <InteractiveMap
-          center={mapCenter}
-          marker={
-            draft.location.longitude !== undefined &&
-            draft.location.latitude !== undefined
-              ? [draft.location.longitude, draft.location.latitude]
-              : mapCenter
-          }
-          draggableMarker
-          onMarkerChange={handleMarkerChange}
-          fallbackTitle={t('mapFallbackTitle')}
-          fallbackDetail={t('mapFallbackDetail')}
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button
-            variant="outline"
-            onClick={handleUseCurrentLocation}
-            disabled={gpsLoading}
-          >
-            {gpsLoading ? (
-              <Spinner label={t('processing')} />
-            ) : (
-              <Crosshair size={18} aria-hidden="true" />
+            {searchError && (
+              <Alert tone="warning" title={t('location')}>
+                {searchError}
+              </Alert>
             )}
-            <span>{t('useCurrentLocation')}</span>
-          </Button>
-          {draft.location.accuracy !== undefined && (
-            <span className="text-xs text-muted">
-              ±{draft.location.accuracy} m
-            </span>
+
+            {searchResults.length > 0 && (
+              <ul
+                aria-label={t('searchBtn')}
+                className="divide-y divide-border rounded-xl border border-border bg-surface"
+              >
+                {searchResults.map((item) => (
+                  <li key={item.label}>
+                    <button
+                      type="button"
+                      onClick={() => applySearchResult(item)}
+                      className="w-full px-4 py-3 text-left text-sm hover:bg-muted/10"
+                    >
+                      <strong className="block text-primary">
+                        {item.label}
+                      </strong>
+                      <span className="text-xs text-muted">
+                        {item.landmark}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <InteractiveMap
+              center={mapCenter}
+              marker={
+                draft.location.longitude !== undefined &&
+                draft.location.latitude !== undefined
+                  ? [draft.location.longitude, draft.location.latitude]
+                  : mapCenter
+              }
+              draggableMarker
+              onMarkerChange={handleMarkerChange}
+              fallbackTitle={t('mapFallbackTitle')}
+              fallbackDetail={t('mapFallbackDetail')}
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Button
+                variant="outline"
+                onClick={handleUseCurrentLocation}
+                disabled={gpsLoading}
+              >
+                {gpsLoading ? (
+                  <Spinner label={t('processing')} />
+                ) : (
+                  <Crosshair size={18} aria-hidden="true" />
+                )}
+                <span>{t('useCurrentLocation')}</span>
+              </Button>
+              {draft.location.accuracy !== undefined && (
+                <span className="text-xs text-muted">
+                  ±{draft.location.accuracy} m
+                </span>
+              )}
+            </div>
+
+            {gpsError && (
+              <Alert tone="warning" title={t('manual')}>
+                {gpsError}
+              </Alert>
+            )}
+          </Card>
+        </div>
+
+        <div className="civic-col-5 space-y-5">
+          <Card className="space-y-4 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-primary">
+                {t('selectedLocationLabel')}
+              </h2>
+              <Badge
+                tone={
+                  jurisdictionStatus === 'confirmed' ? 'success' : 'neutral'
+                }
+              >
+                {t('jurisdictionLabel')}:{' '}
+                {t(`jurisdiction_${jurisdictionStatus}` as Message)}
+              </Badge>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label={t('cityLabel')}
+                value={draft.location.city ?? ''}
+                onChange={(e) =>
+                  updateLocation({
+                    city: e.target.value,
+                    jurisdictionStatus:
+                      e.target.value && draft.location.state
+                        ? 'candidate'
+                        : 'unknown',
+                  })
+                }
+                placeholder="Bengaluru / Mysuru"
+              />
+              <Input
+                label={t('stateLabel')}
+                value={draft.location.state ?? ''}
+                onChange={(e) =>
+                  updateLocation({
+                    state: e.target.value,
+                    jurisdictionStatus:
+                      draft.location.city && e.target.value
+                        ? 'candidate'
+                        : 'unknown',
+                  })
+                }
+                placeholder="Karnataka"
+              />
+            </div>
+
+            <Input
+              label={t('addressLabel')}
+              value={draft.location.address}
+              onChange={(e) =>
+                updateLocation({
+                  mode: draft.location.mode === 'gps' ? 'gps' : 'manual',
+                  address: e.target.value,
+                })
+              }
+              placeholder="4th Cross, Indiranagar, Bengaluru"
+            />
+
+            <Input
+              label={t('landmarkLabel')}
+              value={draft.location.landmark}
+              onChange={(e) =>
+                updateLocation({
+                  mode: draft.location.mode === 'gps' ? 'gps' : 'manual',
+                  landmark: e.target.value,
+                })
+              }
+              placeholder="Government Primary School"
+            />
+          </Card>
+
+          {evidenceStorageError && (
+            <Alert tone="warning" title={t('evidence')}>
+              {evidenceStorageError}
+            </Alert>
           )}
+
+          <EvidenceUploader file={evidenceFile} onChange={handlePhotoChange} />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button variant="ghost" onClick={() => navigate('/report')}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              <span>{t('backToReport')}</span>
+            </Button>
+            <Button onClick={handleConfirm} disabled={!canConfirm}>
+              <span>{t('confirmLocationBtn')}</span>
+              <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </div>
         </div>
-
-        {gpsError && (
-          <Alert tone="warning" title={t('manual')}>
-            {gpsError}
-          </Alert>
-        )}
-      </Card>
-
-      <Card className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-primary">
-            {t('selectedLocationLabel')}
-          </h2>
-          <Badge
-            tone={jurisdictionStatus === 'confirmed' ? 'success' : 'neutral'}
-          >
-            {t('jurisdictionLabel')}:{' '}
-            {t(`jurisdiction_${jurisdictionStatus}` as Message)}
-          </Badge>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input
-            label={t('cityLabel')}
-            value={draft.location.city ?? ''}
-            onChange={(e) =>
-              updateLocation({
-                city: e.target.value,
-                jurisdictionStatus:
-                  e.target.value && draft.location.state
-                    ? 'candidate'
-                    : 'unknown',
-              })
-            }
-            placeholder="Bengaluru / Mysuru"
-          />
-          <Input
-            label={t('stateLabel')}
-            value={draft.location.state ?? ''}
-            onChange={(e) =>
-              updateLocation({
-                state: e.target.value,
-                jurisdictionStatus:
-                  draft.location.city && e.target.value
-                    ? 'candidate'
-                    : 'unknown',
-              })
-            }
-            placeholder="Karnataka"
-          />
-        </div>
-
-        <Input
-          label={t('addressLabel')}
-          value={draft.location.address}
-          onChange={(e) =>
-            updateLocation({
-              mode: draft.location.mode === 'gps' ? 'gps' : 'manual',
-              address: e.target.value,
-            })
-          }
-          placeholder="4th Cross, Indiranagar, Bengaluru"
-        />
-
-        <Input
-          label={t('landmarkLabel')}
-          value={draft.location.landmark}
-          onChange={(e) =>
-            updateLocation({
-              mode: draft.location.mode === 'gps' ? 'gps' : 'manual',
-              landmark: e.target.value,
-            })
-          }
-          placeholder="Government Primary School"
-        />
-      </Card>
-
-      {evidenceStorageError && (
-        <Alert tone="warning" title={t('evidence')}>
-          {evidenceStorageError}
-        </Alert>
-      )}
-
-      <EvidenceUploader file={evidenceFile} onChange={handlePhotoChange} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" onClick={() => navigate('/report')}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          <span>{t('backToReport')}</span>
-        </Button>
-        <Button onClick={handleConfirm} disabled={!canConfirm}>
-          <span>{t('confirmLocationBtn')}</span>
-          <ArrowRight size={16} aria-hidden="true" />
-        </Button>
       </div>
     </div>
   )

@@ -1,4 +1,4 @@
-import { ArrowLeft, MapPin } from 'lucide-react'
+import { ArrowLeft, MapPin } from '@/components/ui/Icon'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { StatusBadge } from '@/components/complaints/StatusBadge'
@@ -88,40 +88,42 @@ export function MapPage() {
       : [77.5946, 12.9716]
 
   return (
-    <div lang={locale} className="mx-auto max-w-3xl space-y-6">
-      <Button variant="ghost" onClick={() => navigate('/complaints')}>
-        <ArrowLeft size={16} aria-hidden="true" />
-        <span>{t('complaints')}</span>
-      </Button>
+    <div lang={locale} className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="ghost" onClick={() => navigate('/complaints')}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>{t('complaints')}</span>
+        </Button>
+
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label={t('mapTitle')}
+        >
+          {(['all', 'open', 'resolved'] as const).map((key) => {
+            const active = filter === key
+            const labelKey: Message =
+              key === 'all'
+                ? 'filterAll'
+                : key === 'open'
+                  ? 'filterOpen'
+                  : 'filterResolved'
+            return (
+              <Button
+                key={key}
+                variant={active ? 'primary' : 'outline'}
+                onClick={() => setFilter(key)}
+              >
+                {t(labelKey)}
+              </Button>
+            )
+          })}
+        </div>
+      </div>
 
       <PageHeader title={t('mapTitle')}>
         <p>{t('mapSubtitle')}</p>
       </PageHeader>
-
-      <div
-        className="flex flex-wrap gap-2"
-        role="group"
-        aria-label={t('mapTitle')}
-      >
-        {(['all', 'open', 'resolved'] as const).map((key) => {
-          const active = filter === key
-          const labelKey: Message =
-            key === 'all'
-              ? 'filterAll'
-              : key === 'open'
-                ? 'filterOpen'
-                : 'filterResolved'
-          return (
-            <Button
-              key={key}
-              variant={active ? 'primary' : 'outline'}
-              onClick={() => setFilter(key)}
-            >
-              {t(labelKey)}
-            </Button>
-          )
-        })}
-      </div>
 
       {filtered.length === 0 ? (
         <EmptyState
@@ -135,47 +137,51 @@ export function MapPage() {
           <p>{t('noComplaintsDetail')}</p>
         </EmptyState>
       ) : (
-        <>
-          <InteractiveMap
-            center={center}
-            zoom={12}
-            markers={markers}
-            onSelectMarker={(id) => setSelectedId(id)}
-            fallbackTitle={t('mapFallbackTitle')}
-            fallbackDetail={t('mapFallbackDetail')}
-          />
+        <div className="civic-grid items-start">
+          <div className="civic-col-8">
+            <InteractiveMap
+              center={center}
+              zoom={12}
+              markers={markers}
+              onSelectMarker={(id) => setSelectedId(id)}
+              fallbackTitle={t('mapFallbackTitle')}
+              fallbackDetail={t('mapFallbackDetail')}
+            />
+          </div>
 
-          {selected && (
-            <Card className="space-y-3 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong className="text-base text-primary">
-                  {selected.title}
-                </strong>
-                <StatusBadge status={selected.status} />
-              </div>
-              <p className="text-sm text-muted">
-                {selected.location.city ? `${selected.location.city} · ` : ''}
-                {t(`cat_${selected.category}` as Message)}
-              </p>
-              <p className="flex items-center gap-2 text-sm">
-                <MapPin size={16} aria-hidden="true" />
-                <span>
-                  {selected.location.landmark ||
-                    selected.location.address ||
-                    t('manual')}
-                </span>
-              </p>
-              <div>
-                <Link
-                  to={`/complaints/${selected.id}`}
-                  className="text-sm font-semibold text-primary underline underline-offset-4"
-                >
-                  {t('viewDetailsBtn')}
-                </Link>
-              </div>
-            </Card>
-          )}
-        </>
+          <div className="civic-col-4 space-y-4">
+            {selected && (
+              <Card className="space-y-3 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-base text-primary">
+                    {selected.title}
+                  </strong>
+                  <StatusBadge status={selected.status} />
+                </div>
+                <p className="text-sm text-muted">
+                  {selected.location.city ? `${selected.location.city} · ` : ''}
+                  {t(`cat_${selected.category}` as Message)}
+                </p>
+                <p className="flex items-center gap-2 text-sm">
+                  <MapPin size={16} aria-hidden="true" />
+                  <span>
+                    {selected.location.landmark ||
+                      selected.location.address ||
+                      t('manual')}
+                  </span>
+                </p>
+                <div>
+                  <Link
+                    to={`/complaints/${selected.id}`}
+                    className="text-sm font-semibold text-primary underline underline-offset-4"
+                  >
+                    {t('viewDetailsBtn')}
+                  </Link>
+                </div>
+              </Card>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )

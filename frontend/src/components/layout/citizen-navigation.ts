@@ -1,4 +1,4 @@
-import { House, Mic, ClipboardList, UserRound } from 'lucide-react'
+import { House, Mic, ClipboardList, UserRound } from '@/components/ui/Icon'
 import { translate, type Locale } from '@/i18n/messages'
 import type { NavigationItem } from './AppShell'
 

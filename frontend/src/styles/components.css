@@ -207,8 +207,8 @@
 .ui-page-title {
   font-size: var(--page-size);
   font-weight: 720;
-  letter-spacing: -0.045em;
-  line-height: 1.2;
+  letter-spacing: -0.025em;
+  line-height: 1.32;
 }
 .ui-section-title {
   font-size: var(--section-size);
@@ -298,8 +298,8 @@
 .brand-lockup strong {
   display: block;
   font-size: 1.125rem;
-  letter-spacing: -0.04em;
-  line-height: 1.25;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
 }
 .brand-lockup small {
   display: block;
@@ -361,7 +361,7 @@
   background: var(--primary);
   color: var(--surface);
   cursor: pointer;
-  box-shadow: 0 6px 16px rgb(22 59 53 / 18%);
+  box-shadow: var(--shadow-voice);
 }
 .voice-button:hover {
   background: var(--primary-hover);
@@ -606,9 +606,9 @@
   flex-direction: column;
   justify-content: center;
   text-align: center;
-  font-size: 0.75rem;
+  font-size: var(--label-size);
   line-height: 1.35;
-  padding: 0.375rem 0.125rem;
+  padding: 0.5rem 0.5rem;
 }
 .app-page {
   padding: var(--page-padding);
@@ -672,4 +672,51 @@
   .app-bottom-nav {
     display: none;
   }
+}
+
+/* 12-Column Editorial Civic Grid */
+.civic-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+.civic-col-12,
+.civic-col-8,
+.civic-col-7,
+.civic-col-5,
+.civic-col-4 {
+  grid-column: span 12 / span 12;
+  min-width: 0;
+}
+@media (min-width: 64rem) {
+  .civic-col-8 {
+    grid-column: span 8 / span 8;
+  }
+  .civic-col-7 {
+    grid-column: span 7 / span 7;
+  }
+  .civic-col-5 {
+    grid-column: span 5 / span 5;
+  }
+  .civic-col-4 {
+    grid-column: span 4 / span 4;
+  }
+}
+.civic-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+}
+.civic-hero-rule {
+  border-left: 4px solid var(--accent);
+  padding-left: 1.25rem;
+}
+.civic-step-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+  border-top: 1px solid var(--border);
+  padding-top: 1.25rem;
 }

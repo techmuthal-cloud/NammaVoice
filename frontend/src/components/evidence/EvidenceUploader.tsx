@@ -1,4 +1,4 @@
-import { ImagePlus, Trash2 } from 'lucide-react'
+import { ImagePlus, Trash2 } from '@/components/ui/Icon'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useLanguage } from '@/i18n/language'
 import type { Message } from '@/i18n/messages'

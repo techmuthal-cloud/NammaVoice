@@ -1,4 +1,4 @@
-import { AudioLines, MessageSquare } from 'lucide-react'
+import { AudioLines, MessageSquare } from '@/components/ui/Icon'
 
 export function NammaVoiceLogo({
   variant = 'full',

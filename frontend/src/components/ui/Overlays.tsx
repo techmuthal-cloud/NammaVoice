@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { X } from '@/components/ui/Icon'
 import { useLanguage } from '@/i18n/language'
 import { IconButton } from './Button'
 

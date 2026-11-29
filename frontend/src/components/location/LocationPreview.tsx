@@ -1,4 +1,4 @@
-import { MapPin } from 'lucide-react'
+import { MapPin } from '@/components/ui/Icon'
 import { useLanguage } from '@/i18n/language'
 import { Button } from '@/components/ui/Button'
 import { Badge, Card } from '@/components/ui/Feedback'

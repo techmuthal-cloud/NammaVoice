@@ -1,4 +1,4 @@
-import { MapPin, ShieldCheck } from 'lucide-react'
+import { MapPin, ShieldCheck } from '@/components/ui/Icon'
 import { useLanguage } from '@/i18n/language'
 import { Card } from '@/components/ui/Feedback'
 import { StatusBadge } from './StatusBadge'

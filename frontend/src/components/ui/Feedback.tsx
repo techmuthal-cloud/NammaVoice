@@ -1,4 +1,4 @@
-import { AlertCircle, Inbox, Info, LoaderCircle, X } from 'lucide-react'
+import { AlertCircle, Inbox, Info, LoaderCircle, X } from '@/components/ui/Icon'
 import type { ComponentProps, ReactNode } from 'react'
 import { useLanguage } from '@/i18n/language'
 import { cn } from '@/lib/utils'

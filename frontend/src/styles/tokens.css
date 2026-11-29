@@ -33,6 +33,7 @@
   --radius-control: 0.75rem;
   --radius-panel: 1.125rem;
   --shadow-panel: 0 4px 16px rgb(22 59 53 / 5%);
+  --shadow-voice: 0 6px 16px rgb(22 59 53 / 18%);
   --nav-height: 4rem;
   --touch-target: 44px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);

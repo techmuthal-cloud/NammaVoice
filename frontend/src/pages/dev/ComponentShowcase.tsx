@@ -1,4 +1,4 @@
-import { AudioLines, ArrowUpRight } from 'lucide-react'
+import { AudioLines, ArrowUpRight } from '@/components/ui/Icon'
 import { useEffect, useState } from 'react'
 import { AppShell } from '@/components/layout/AppShell'
 import { citizenNavigation } from '@/components/layout/citizen-navigation'

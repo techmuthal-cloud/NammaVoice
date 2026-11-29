@@ -1,8 +1,8 @@
-import { ArrowRight, RotateCcw, Send } from 'lucide-react'
+import { ArrowRight, RotateCcw, Send } from '@/components/ui/Icon'
 import { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
-import { Alert, Card, PageHeader } from '@/components/ui/Feedback'
+import { Alert, PageHeader } from '@/components/ui/Feedback'
 import { Select, Textarea } from '@/components/ui/Fields'
 import { ConversationBubble } from '@/components/voice/ConversationBubble'
 import { VoiceButton } from '@/components/voice/VoiceButton'
@@ -115,7 +115,7 @@ export function ReportPage() {
     draft.originalTranscript.trim().length > 0
 
   return (
-    <div lang={locale} className="mx-auto max-w-3xl space-y-6">
+    <div lang={locale} className="space-y-6">
       <PageHeader title={t('reportTitle')}>
         <p>{t('reportSubtitle')}</p>
       </PageHeader>
@@ -150,136 +150,151 @@ export function ReportPage() {
         </Alert>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.15fr]">
-        <Card className="flex flex-col items-center justify-center gap-4 p-6 text-center">
-          <VoiceButton
-            state={state}
-            onStart={startListening}
-            onStop={stopListening}
-          />
-          <VoiceWaveform
-            state={
-              state === 'listening'
-                ? 'active'
-                : state === 'processing'
-                  ? 'processing'
-                  : 'idle'
-            }
-            label={t(state)}
-          />
-          <p className="text-xs text-muted">{capabilities.remoteAudioNotice}</p>
-        </Card>
-
-        <Card className="space-y-4 p-5">
-          <Textarea
-            label={t('transcript')}
-            value={typedInput}
-            onChange={(e) => setTypedInput(e.target.value)}
-            placeholder={t('transcriptEmpty')}
-          />
-          {interim && (
-            <p aria-live="polite" className="text-xs text-muted">
-              {t('interim')}: {interim}
+      <div className="civic-grid">
+        <div className="civic-col-5 space-y-6">
+          <div className="civic-panel flex flex-col items-center justify-center gap-4 text-center">
+            <VoiceButton
+              state={state}
+              onStart={startListening}
+              onStop={stopListening}
+            />
+            <VoiceWaveform
+              state={
+                state === 'listening'
+                  ? 'active'
+                  : state === 'processing'
+                    ? 'processing'
+                    : 'idle'
+              }
+              label={t(state)}
+            />
+            <p className="text-sm text-muted">
+              {capabilities.remoteAudioNotice}
             </p>
+          </div>
+
+          {canProceed && (
+            <div className="civic-panel space-y-4">
+              <h2 className="text-base font-semibold text-primary">
+                {t('extractedInfo')}
+              </h2>
+
+              <dl className="grid gap-3 border-y border-border py-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-sm text-muted">{t('categoryLabel')}</dt>
+                  <dd className="font-semibold text-primary">
+                    {draft.category
+                      ? t(`cat_${draft.category}` as Message)
+                      : t('notYetConfirmed')}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-muted">{t('durationLabel')}</dt>
+                  <dd className="font-semibold">
+                    {draft.reportedDuration || t('notYetConfirmed')}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-muted">{t('landmarkLabel')}</dt>
+                  <dd className="font-semibold">
+                    {draft.landmark || t('notYetConfirmed')}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-muted">
+                    {t('detectedLangLabel')}
+                  </dt>
+                  <dd className="font-semibold">
+                    {draft.detectedLanguageLabel || languageNames[locale]}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-muted">{t('location')}</dt>
+                  <dd className="font-semibold">
+                    {draft.location.confirmed
+                      ? t('confirmed')
+                      : t('confirmationRequired')}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-sm text-muted">{t('urgencyLabel')}</dt>
+                  <dd className="font-semibold">
+                    {t(`urg_${draft.urgency}` as Message)}
+                  </dd>
+                </div>
+              </dl>
+
+              <Select
+                label={t('categoryLabel')}
+                value={draft.category ?? 'other'}
+                onChange={(e) =>
+                  setCategory(e.target.value as ComplaintCategory)
+                }
+              >
+                {complaintCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {t(`cat_${cat}` as Message)}
+                  </option>
+                ))}
+              </Select>
+
+              <Button
+                className="w-full"
+                onClick={() => navigate('/report/location')}
+              >
+                <span>{t('continueLocation')}</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </Button>
+            </div>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                resetDraft(locale)
-                setTypedInput('')
-              }}
-            >
-              <RotateCcw size={16} aria-hidden="true" />
-              <span>{t('startOver')}</span>
-            </Button>
-            <Button onClick={handleSend} disabled={!typedInput.trim()}>
-              <Send size={16} aria-hidden="true" />
-              <span>{t('sendMessage')}</span>
-            </Button>
+        </div>
+
+        <div className="civic-col-7 space-y-6">
+          <div className="civic-panel space-y-4">
+            <Textarea
+              label={t('transcript')}
+              value={typedInput}
+              onChange={(e) => setTypedInput(e.target.value)}
+              placeholder={t('transcriptEmpty')}
+            />
+            {interim && (
+              <p aria-live="polite" className="text-sm text-muted">
+                {t('interim')}: {interim}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  resetDraft(locale)
+                  setTypedInput('')
+                }}
+              >
+                <RotateCcw size={16} aria-hidden="true" />
+                <span>{t('startOver')}</span>
+              </Button>
+              <Button onClick={handleSend} disabled={!typedInput.trim()}>
+                <Send size={16} aria-hidden="true" />
+                <span>{t('sendMessage')}</span>
+              </Button>
+            </div>
           </div>
-        </Card>
+
+          {conversation.length > 0 && (
+            <section aria-label="Conversation" className="space-y-3">
+              {conversation.map((msg) => (
+                <ConversationBubble
+                  key={msg.id}
+                  role={msg.role}
+                  lang={msg.lang}
+                >
+                  <p>{msg.text}</p>
+                </ConversationBubble>
+              ))}
+            </section>
+          )}
+        </div>
       </div>
-
-      {conversation.length > 0 && (
-        <section aria-label="Conversation" className="space-y-3">
-          {conversation.map((msg) => (
-            <ConversationBubble key={msg.id} role={msg.role} lang={msg.lang}>
-              <p>{msg.text}</p>
-            </ConversationBubble>
-          ))}
-        </section>
-      )}
-
-      {canProceed && (
-        <Card className="space-y-4 p-5">
-          <h2 className="text-base font-semibold text-primary">
-            {t('extractedInfo')}
-          </h2>
-
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-muted">{t('categoryLabel')}</dt>
-              <dd className="font-medium">
-                {draft.category
-                  ? t(`cat_${draft.category}` as Message)
-                  : t('notYetConfirmed')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t('durationLabel')}</dt>
-              <dd className="font-medium">
-                {draft.reportedDuration || t('notYetConfirmed')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t('landmarkLabel')}</dt>
-              <dd className="font-medium">
-                {draft.landmark || t('notYetConfirmed')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t('detectedLangLabel')}</dt>
-              <dd className="font-medium">
-                {draft.detectedLanguageLabel || languageNames[locale]}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t('location')}</dt>
-              <dd className="font-medium">
-                {draft.location.confirmed
-                  ? t('confirmed')
-                  : t('confirmationRequired')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t('urgencyLabel')}</dt>
-              <dd className="font-medium">
-                {t(`urg_${draft.urgency}` as Message)}
-              </dd>
-            </div>
-          </dl>
-
-          <Select
-            label={t('categoryLabel')}
-            value={draft.category ?? 'other'}
-            onChange={(e) => setCategory(e.target.value as ComplaintCategory)}
-          >
-            {complaintCategories.map((cat) => (
-              <option key={cat} value={cat}>
-                {t(`cat_${cat}` as Message)}
-              </option>
-            ))}
-          </Select>
-
-          <div className="flex justify-end">
-            <Button onClick={() => navigate('/report/location')}>
-              <span>{t('continueLocation')}</span>
-              <ArrowRight size={16} aria-hidden="true" />
-            </Button>
-          </div>
-        </Card>
-      )}
     </div>
   )
 }

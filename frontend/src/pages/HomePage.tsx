@@ -1,4 +1,4 @@
-import { ClipboardList, Keyboard } from 'lucide-react'
+import { ClipboardList, Keyboard } from '@/components/ui/Icon'
 import { useEffect } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ComplaintCard } from '@/components/complaints/ComplaintCard'
@@ -29,58 +29,94 @@ export function HomePage() {
   const recent = complaints.slice(0, 2)
 
   return (
-    <div lang={locale} className="mx-auto max-w-2xl space-y-10 py-6">
-      <section className="border-l-4 border-accent pl-5">
-        <h1 className="text-3xl font-bold tracking-tight text-primary sm:text-4xl">
-          {t('homeGreeting')}
-        </h1>
-        <p className="mt-2 text-base text-muted">{t('homeSubtitle')}</p>
-      </section>
+    <div lang={locale} className="space-y-10 py-2">
+      <div className="civic-grid items-center">
+        <section className="civic-col-7 space-y-6">
+          <div className="civic-hero-rule space-y-3">
+            <h1 className="text-3xl font-bold leading-snug text-primary sm:text-5xl">
+              {t('homeGreeting')}
+            </h1>
+            <p className="max-w-xl text-base text-muted">{t('homeSubtitle')}</p>
+          </div>
 
-      <section
-        aria-label={t('report')}
-        className="flex flex-col items-center gap-6 rounded-2xl border border-border bg-surface px-6 py-10 text-center"
-      >
-        <VoiceButton
-          state="idle"
-          onStart={() => navigate('/report?autostart=1')}
-          onStop={() => navigate('/report')}
-        />
+          <div className="civic-step-grid">
+            <div className="space-y-1">
+              <span className="inline-block rounded bg-accent/25 px-1.5 py-0.5 text-xs font-bold tracking-wider text-primary">
+                01
+              </span>
+              <p className="text-sm font-semibold text-primary">
+                {t('reportTitle')}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <span className="inline-block rounded bg-accent/25 px-1.5 py-0.5 text-xs font-bold tracking-wider text-primary">
+                02
+              </span>
+              <p className="text-sm font-semibold text-primary">
+                {t('locationTitle')}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <span className="inline-block rounded bg-accent/25 px-1.5 py-0.5 text-xs font-bold tracking-wider text-primary">
+                03
+              </span>
+              <p className="text-sm font-semibold text-primary">
+                {t('complaintsTitle')}
+              </p>
+            </div>
+          </div>
+        </section>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/report?mode=text')}
-          >
-            <Keyboard size={18} aria-hidden="true" />
-            <span>{t('typeInstead')}</span>
-          </Button>
-          <Button variant="outline" onClick={() => navigate('/complaints')}>
-            <ClipboardList size={18} aria-hidden="true" />
-            <span>{t('trackShortcut')}</span>
-          </Button>
-        </div>
-      </section>
+        <section
+          aria-label={t('report')}
+          className="civic-col-5 civic-panel flex flex-col items-center gap-6 text-center"
+        >
+          <VoiceButton
+            state="idle"
+            onStart={() => navigate('/report?autostart=1')}
+            onStop={() => navigate('/report')}
+          />
+
+          <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:justify-center">
+            <Button
+              variant="secondary"
+              onClick={() => navigate('/report?mode=text')}
+            >
+              <Keyboard size={18} aria-hidden="true" />
+              <span>{t('typeInstead')}</span>
+            </Button>
+            <Button variant="outline" onClick={() => navigate('/complaints')}>
+              <ClipboardList size={18} aria-hidden="true" />
+              <span>{t('trackShortcut')}</span>
+            </Button>
+          </div>
+
+          <p className="text-sm text-muted">English · ಕನ್ನಡ · हिन्दी</p>
+        </section>
+      </div>
 
       {recent.length > 0 && (
-        <section className="space-y-3" aria-label={t('recentTitle')}>
+        <section
+          className="space-y-4 border-t border-border pt-6"
+          aria-label={t('recentTitle')}
+        >
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-primary">
               {t('recentTitle')}
             </h2>
             <Link
               to="/complaints"
-              className="text-sm font-medium text-primary underline underline-offset-4"
+              className="text-sm font-semibold text-primary underline underline-offset-4"
             >
               {t('viewAll')}
             </Link>
           </div>
-          <div className="grid gap-3">
+          <div className="civic-grid">
             {recent.map((item) => (
               <Link
                 key={item.id}
                 to={`/complaints/${item.id}`}
-                className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="civic-col-4 block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <ComplaintCard
                   complaint={{

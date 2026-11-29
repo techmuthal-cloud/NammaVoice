@@ -1,4 +1,4 @@
-import { AudioLines, User, Info, TriangleAlert } from 'lucide-react'
+import { AudioLines, User, Info, TriangleAlert } from '@/components/ui/Icon'
 import type { ReactNode } from 'react'
 import { useLanguage } from '@/i18n/language'
 

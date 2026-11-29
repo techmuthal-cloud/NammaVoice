@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import type { LucideIcon } from 'lucide-react'
+import type { LucideIcon } from '@/components/ui/Icon'
 import { NammaVoiceLogo } from '@/components/brand/NammaVoiceLogo'
 import { useLanguage } from '@/i18n/language'
 import { cn } from '@/lib/utils'
