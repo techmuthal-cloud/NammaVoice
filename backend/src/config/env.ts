@@ -11,7 +11,9 @@ const envSchema = z.object({
     .string()
     .default('postgresql://nammavoice:nammavoice@postgres:5432/nammavoice'),
   SESSION_SECRET: z.string().min(16).optional(),
-  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  CORS_ORIGIN: z
+    .string()
+    .default('http://localhost:3000,http://localhost:3001'),
   UPLOAD_DIR: z.string().default('./data/evidence'),
   ENABLE_DEMO_ADMIN: z
     .enum(['true', 'false'])

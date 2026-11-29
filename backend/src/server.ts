@@ -1,11 +1,56 @@
 import { buildApp } from './app.js'
 import { loadConfig } from './config/env.js'
-import { createPgDatabase } from './database/client.js'
+import {
+  createPgDatabase,
+  type Database,
+  type QueryExecutor,
+} from './database/client.js'
 import { runMigrationsAndSeeds } from './database/migrate.js'
+
+async function createDevInMemoryDatabase(): Promise<Database> {
+  const { newDb } = await import('pg-mem')
+  const mem = newDb({ autoCreateForeignKeyIndices: true })
+  const pg = mem.adapters.createPg()
+  const pool = new pg.Pool()
+
+  return {
+    async query(text: string, params?: unknown[]) {
+      const res = await pool.query(text, params)
+      return { rows: res.rows, rowCount: res.rowCount }
+    },
+    async transaction<T>(fn: (tx: QueryExecutor) => Promise<T>): Promise<T> {
+      const client = await pool.connect()
+      try {
+        await client.query('BEGIN')
+        const tx: QueryExecutor = {
+          async query(text: string, params?: unknown[]) {
+            const res = await client.query(text, params)
+            return { rows: res.rows, rowCount: res.rowCount }
+          },
+        }
+        const out = await fn(tx)
+        await client.query('COMMIT')
+        return out
+      } catch (err) {
+        await client.query('ROLLBACK')
+        throw err
+      } finally {
+        client.release()
+      }
+    },
+    async close() {
+      await pool.end()
+    },
+  }
+}
 
 async function start() {
   const config = loadConfig()
-  const db = createPgDatabase(config.databaseUrl)
+  const useInMemory =
+    process.env.USE_IN_MEMORY_DB === 'true' && config.nodeEnv !== 'production'
+  const db = useInMemory
+    ? await createDevInMemoryDatabase()
+    : createPgDatabase(config.databaseUrl)
 
   await runMigrationsAndSeeds(db)
   const app = await buildApp(db, config)

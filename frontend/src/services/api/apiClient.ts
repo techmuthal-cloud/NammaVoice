@@ -24,7 +24,9 @@ export async function ensureGuestSession(): Promise<void> {
           throw new ApiRequestError(
             res.status,
             'SESSION_ERROR',
-            'Could not initialize guest session.',
+            res.status >= 500
+              ? 'Backend API is unavailable on port 4000. Start the backend server and retry.'
+              : 'Could not initialize guest session.',
           )
         }
       })
