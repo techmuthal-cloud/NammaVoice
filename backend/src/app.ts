@@ -16,6 +16,7 @@ import { registerComplaintRoutes } from './modules/complaints/routes.js'
 import { registerLocationRoutes } from './modules/locations/routes.js'
 import { registerRoutingRoutes } from './modules/routing/routes.js'
 import { registerSessionRoutes } from './modules/sessions/routes.js'
+import { registerSpaStaticRoutes } from './modules/static/spa.js'
 import { AppError } from './utils/errors.js'
 
 export async function buildApp(
@@ -23,6 +24,7 @@ export async function buildApp(
   config: AppConfig,
 ): Promise<FastifyInstance> {
   const app = Fastify({
+    trustProxy: config.trustProxy,
     logger:
       config.nodeEnv === 'test'
         ? false
@@ -38,23 +40,76 @@ export async function buildApp(
     bodyLimit: 1024 * 1024,
   })
 
+  const allowedOriginSet = new Set(config.allowedOrigins)
+
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+        fontSrc: ["'self'", 'data:'],
+        imgSrc: [
+          "'self'",
+          'data:',
+          'blob:',
+          'https://tile.openstreetmap.org',
+          'https://*.tile.openstreetmap.org',
+        ],
         styleSrc: ["'self'", "'unsafe-inline'"],
         scriptSrc: ["'self'"],
-        connectSrc: ["'self'", 'https://tile.openstreetmap.org'],
+        connectSrc: [
+          "'self'",
+          'https://tile.openstreetmap.org',
+          'https://*.tile.openstreetmap.org',
+        ],
+        childSrc: ["'self'", 'blob:'],
         workerSrc: ["'self'", 'blob:'],
       },
     },
   })
 
   await app.register(cors, {
-    origin: config.corsOrigin.split(',').map((o) => o.trim()),
+    origin(origin, cb) {
+      if (!origin || allowedOriginSet.has(origin)) {
+        return cb(null, true)
+      }
+      return cb(null, false)
+    },
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
+  })
+
+  // Validate Origin header on browser-initiated API mutations (handles proxies
+  // such as Render TLS termination and prevents cross-site state changes).
+  app.addHook('onRequest', async (request) => {
+    const pathnameOnly = request.url.split('?')[0] ?? '/'
+    if (!pathnameOnly.startsWith('/api/')) return
+
+    const method = request.method.toUpperCase()
+    if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return
+
+    const originHeader = request.headers.origin
+    if (!originHeader) return
+
+    let normalizedOrigin: string
+    try {
+      normalizedOrigin = new URL(originHeader).origin
+    } catch {
+      throw new AppError(403, 'ORIGIN_FORBIDDEN', 'Invalid request origin.')
+    }
+
+    const hostHeader = request.headers.host
+    const selfOrigin = hostHeader ? `${request.protocol}://${hostHeader}` : null
+
+    if (
+      !allowedOriginSet.has(normalizedOrigin) &&
+      normalizedOrigin !== selfOrigin
+    ) {
+      throw new AppError(
+        403,
+        'ORIGIN_FORBIDDEN',
+        'Cross-origin state-changing request rejected.',
+      )
+    }
   })
 
   await app.register(cookie)
@@ -113,6 +168,10 @@ export async function buildApp(
   registerAuthRoutes(app, db, config)
   registerAdminRoutes(app, db, config)
   registerAiRoutes(app, config)
+
+  if (config.serveFrontend) {
+    await registerSpaStaticRoutes(app, config)
+  }
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {

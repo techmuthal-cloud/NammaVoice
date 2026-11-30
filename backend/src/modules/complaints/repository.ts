@@ -65,6 +65,7 @@ interface EvidenceRow {
   storage_key: string
   mime_type: string
   size_bytes: number
+  content_base64?: string | null
   created_at: string | Date
 }
 
@@ -370,6 +371,7 @@ export class ComplaintRepository {
       storageKey: string
       mimeType: string
       sizeBytes: number
+      contentBase64: string | null
     },
   ): Promise<EvidenceMetadata> {
     const owned = await this.getOwnedById(sessionId, complaintId)
@@ -378,8 +380,8 @@ export class ComplaintRepository {
     }
     const now = new Date().toISOString()
     await this.db.query(
-      `INSERT INTO complaint_evidence (id, complaint_id, session_id, original_name, storage_key, mime_type, size_bytes, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      `INSERT INTO complaint_evidence (id, complaint_id, session_id, original_name, storage_key, mime_type, size_bytes, content_base64, created_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
       [
         meta.id,
         complaintId,
@@ -388,6 +390,7 @@ export class ComplaintRepository {
         meta.storageKey,
         meta.mimeType,
         meta.sizeBytes,
+        meta.contentBase64,
         now,
       ],
     )
@@ -406,7 +409,7 @@ export class ComplaintRepository {
     evidenceId: string,
   ): Promise<EvidenceRow | null> {
     const res = await this.db.query<EvidenceRow>(
-      `SELECT id, original_name, storage_key, mime_type, size_bytes, created_at
+      `SELECT id, original_name, storage_key, mime_type, size_bytes, content_base64, created_at
        FROM complaint_evidence
        WHERE id = $1 AND complaint_id = $2 AND session_id = $3`,
       [evidenceId, complaintId, sessionId],

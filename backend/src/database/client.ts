@@ -12,8 +12,58 @@ export interface Database extends QueryExecutor {
   close(): Promise<void>
 }
 
-export function createPgDatabase(connectionString: string): Database {
-  const pool = new Pool({ connectionString })
+export interface PgDatabaseOptions {
+  sslMode?: 'auto' | 'true' | 'false'
+  rejectUnauthorized?: boolean
+}
+
+const LOCAL_DB_HOSTS = new Set([
+  'localhost',
+  '127.0.0.1',
+  '::1',
+  'postgres',
+  'db',
+])
+
+export function resolvePgSsl(
+  connectionString: string,
+  options: PgDatabaseOptions = {},
+): { rejectUnauthorized: boolean } | undefined {
+  const mode = options.sslMode ?? 'auto'
+  if (mode === 'false') return undefined
+
+  const rejectUnauthorized = options.rejectUnauthorized ?? false
+  if (mode === 'true') {
+    return { rejectUnauthorized }
+  }
+
+  try {
+    const parsed = new URL(connectionString)
+    const host = parsed.hostname.toLowerCase()
+    const sslParam = parsed.searchParams.get('sslmode')?.toLowerCase()
+    if (sslParam === 'disable') return undefined
+    if (
+      sslParam === 'require' ||
+      sslParam === 'verify-ca' ||
+      sslParam === 'verify-full'
+    ) {
+      return { rejectUnauthorized }
+    }
+    return LOCAL_DB_HOSTS.has(host) ? undefined : { rejectUnauthorized }
+  } catch {
+    return undefined
+  }
+}
+
+export function createPgDatabase(
+  connectionString: string,
+  options: PgDatabaseOptions = {},
+): Database {
+  const ssl = resolvePgSsl(connectionString, options)
+  const pool = new Pool({
+    connectionString,
+    ...(ssl ? { ssl } : {}),
+  })
 
   return {
     async query<T extends QueryResultRow = QueryResultRow>(

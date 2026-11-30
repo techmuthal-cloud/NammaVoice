@@ -12,7 +12,10 @@ import {
   buildRequireOperator,
   OPERATOR_COOKIE_NAME,
 } from '../../middleware/adminAuth.js'
-import { hashSessionToken } from '../../middleware/session.js'
+import {
+  hashSessionToken,
+  shouldUseSecureCookie,
+} from '../../middleware/session.js'
 import { AppError } from '../../utils/errors.js'
 import { hashPassword, verifyPassword } from './password.js'
 
@@ -105,7 +108,7 @@ export function registerAuthRoutes(
         path: '/',
         httpOnly: true,
         sameSite: 'lax',
-        secure: config.nodeEnv === 'production',
+        secure: shouldUseSecureCookie(request, config),
         maxAge: OPERATOR_SESSION_HOURS * 60 * 60,
       })
 
@@ -156,7 +159,12 @@ export function registerAuthRoutes(
           tokenHash,
         ])
       }
-      reply.clearCookie(OPERATOR_COOKIE_NAME, { path: '/' })
+      reply.clearCookie(OPERATOR_COOKIE_NAME, {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: shouldUseSecureCookie(request, config),
+      })
       await db.query(
         `INSERT INTO audit_logs (id, actor_type, actor_id, actor_role, action, target_id, created_at)
          VALUES ($1, 'operator', $2, $3, 'logout', $2, $4)`,

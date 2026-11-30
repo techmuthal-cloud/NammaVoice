@@ -13,6 +13,15 @@ declare module 'fastify' {
   }
 }
 
+export function shouldUseSecureCookie(
+  request: FastifyRequest,
+  config: AppConfig,
+): boolean {
+  if (config.cookieSecure === 'true') return true
+  if (config.cookieSecure === 'false') return false
+  return request.protocol === 'https' || config.nodeEnv === 'production'
+}
+
 export function hashSessionToken(token: string, secret: string): string {
   return crypto.createHmac('sha256', secret).update(token).digest('hex')
 }
@@ -57,7 +66,7 @@ export async function createOrRestoreGuestSession(
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.nodeEnv === 'production',
+    secure: shouldUseSecureCookie(request, config),
     maxAge: SESSION_TTL_DAYS * 24 * 60 * 60,
   })
 

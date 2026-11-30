@@ -50,10 +50,18 @@ async function start() {
     process.env.USE_IN_MEMORY_DB === 'true' && config.nodeEnv !== 'production'
   const db = useInMemory
     ? await createDevInMemoryDatabase()
-    : createPgDatabase(config.databaseUrl)
+    : createPgDatabase(config.databaseUrl, {
+        sslMode: config.databaseSsl,
+        rejectUnauthorized: config.databaseSslRejectUnauthorized,
+      })
 
   await runMigrationsAndSeeds(db)
   const app = await buildApp(db, config)
+  if (config.nodeEnv === 'production' && config.usesDefaultSessionSecret) {
+    app.log.warn(
+      'SESSION_SECRET is not set; using fallback signing key. Set SESSION_SECRET in managed cloud deployments.',
+    )
+  }
 
   const shutdown = async () => {
     await app.close()

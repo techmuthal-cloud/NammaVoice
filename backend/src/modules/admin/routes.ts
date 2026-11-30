@@ -1,6 +1,4 @@
 import crypto from 'node:crypto'
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import type {
   AdminAnalytics,
@@ -21,6 +19,7 @@ import {
   buildRequireOperator,
 } from '../../middleware/adminAuth.js'
 import { AppError } from '../../utils/errors.js'
+import { loadEvidenceBytes } from '../complaints/evidenceStorage.js'
 
 const allowedTransitions: Record<ComplaintStatus, ComplaintStatus[]> = {
   created: ['confirmed', 'tracking', 'underReview', 'acknowledged'],
@@ -447,8 +446,9 @@ export function registerAdminRoutes(
       const evRes = await db.query<{
         storage_key: string
         mime_type: string
+        content_base64: string | null
       }>(
-        `SELECT storage_key, mime_type
+        `SELECT storage_key, mime_type, content_base64
          FROM complaint_evidence
          WHERE complaint_id = $1 AND id = $2`,
         [idCheck.data.id, evCheck.data.id],
@@ -457,11 +457,7 @@ export function registerAdminRoutes(
       if (!row) {
         throw new AppError(404, 'NOT_FOUND', 'Evidence file not found.')
       }
-      const safePath = path.join(
-        path.resolve(config.uploadDir),
-        path.basename(row.storage_key),
-      )
-      const data = await fs.readFile(safePath)
+      const data = await loadEvidenceBytes(row, config)
 
       await db.query(
         `INSERT INTO audit_logs (id, actor_type, actor_id, actor_role, action, target_id, metadata_json, created_at)

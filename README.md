@@ -10,7 +10,7 @@ Indian citizens often struggle with complex, English-heavy government portals wh
 
 - **Frontend (`frontend/`)**: React 19, Vite, TypeScript, Tailwind CSS, Zustand, MapLibre GL JS (OpenStreetMap tiles + Karnataka/Nominatim search & reverse-geocoding with manual fallback), bundled `Inter`, `Noto Sans Kannada`, and `Noto Sans Devanagari` fonts, served via unprivileged Nginx on port `3000` (with dedicated Admin Portal mode on `:3001`).
 - **Backend (`backend/`)**: Node.js, Fastify v5, TypeScript, Zod validation, OpenAPI (`/api/v1/docs`), HttpOnly anonymous guest sessions (`nv_session`), `scrypt` operator authentication (`nv_op_session`) + CSRF + RBAC (`officer`, `moderator`, `admin`), immutable `audit_logs`, rate limiting, Helmet CSP, and zero-key deterministic AI extraction fallback (`POST /api/v1/ai/extract`).
-- **Database**: PostgreSQL 16 with versioned SQL migrations (`backend/migrations/001_init.sql`–`003_security_rbac_workflow.sql`) and idempotent seeds (`backend/seeds/`).
+- **Database**: PostgreSQL 16 with versioned SQL migrations (`backend/migrations/001_init.sql`–`004_db_evidence_storage.sql`) and idempotent seeds (`backend/seeds/`).
 
 ## One-Command Keyless Startup (Docker Compose)
 
@@ -36,6 +36,10 @@ pnpm dev
 pnpm dev:admin
 ```
 
+## Cloud Deployment (Render Free Tier)
+
+Single-service Blueprint (`render.yaml` + `Dockerfile.render`) serving the React SPA and Fastify API on one HTTPS origin backed by free-tier managed PostgreSQL (with bounded database-backed evidence storage and disabled-by-default admin APIs). See [docs/RENDER_DEPLOYMENT.md](docs/RENDER_DEPLOYMENT.md).
+
 ## Testing
 
 - `pnpm format:check` — Prettier formatting check
@@ -55,6 +59,6 @@ pnpm dev:admin
 
 - [docs/TASKS.md](docs/TASKS.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)
 - [docs/AUTHORITY_DIRECTORY.md](docs/AUTHORITY_DIRECTORY.md) · [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) · [docs/QA_REPORT.md](docs/QA_REPORT.md)
-- [docs/FINAL_RELEASE_REPORT.md](docs/FINAL_RELEASE_REPORT.md) · [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) · [docs/RBAC.md](docs/RBAC.md) · [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md)
+- [docs/FINAL_RELEASE_REPORT.md](docs/FINAL_RELEASE_REPORT.md) · [docs/RENDER_DEPLOYMENT.md](docs/RENDER_DEPLOYMENT.md) · [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) · [docs/RBAC.md](docs/RBAC.md) · [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md)
 - [docs/MUNICIPAL_WORKFLOW.md](docs/MUNICIPAL_WORKFLOW.md) · [docs/AUDIT_LOGGING.md](docs/AUDIT_LOGGING.md) · [docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md) · [docs/INCIDENT_RESPONSE.md](docs/INCIDENT_RESPONSE.md)
 - [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) · [docs/PITCH_DECK.md](docs/PITCH_DECK.md) · [docs/VOICE_VALIDATION.md](docs/VOICE_VALIDATION.md) · [docs/HACKATHON_SUBMISSION_CHECKLIST.md](docs/HACKATHON_SUBMISSION_CHECKLIST.md)

@@ -13,6 +13,7 @@ import type { AppConfig } from '../../config/env.js'
 import type { Database } from '../../database/client.js'
 import { buildRequireGuestSession } from '../../middleware/session.js'
 import { AppError } from '../../utils/errors.js'
+import { loadEvidenceBytes, persistEvidenceBytes } from './evidenceStorage.js'
 import { ComplaintRepository } from './repository.js'
 
 const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
@@ -180,9 +181,11 @@ export function registerComplaintRoutes(
             ? 'png'
             : 'webp'
       const storageKey = `${evidenceId}.${ext}`
-      await fs.mkdir(config.uploadDir, { recursive: true })
-      const safePath = path.join(path.resolve(config.uploadDir), storageKey)
-      await fs.writeFile(safePath, buffer)
+      const contentBase64 = await persistEvidenceBytes(
+        buffer,
+        storageKey,
+        config,
+      )
 
       const metadata = await repo.saveEvidence(
         request.guestSessionId!,
@@ -193,6 +196,7 @@ export function registerComplaintRoutes(
           storageKey,
           mimeType: detectedMime,
           sizeBytes: buffer.length,
+          contentBase64,
         },
       )
 
@@ -218,11 +222,7 @@ export function registerComplaintRoutes(
       if (!row) {
         throw new AppError(404, 'NOT_FOUND', 'Evidence file not found.')
       }
-      const safePath = path.join(
-        path.resolve(config.uploadDir),
-        path.basename(row.storage_key),
-      )
-      const data = await fs.readFile(safePath)
+      const data = await loadEvidenceBytes(row, config)
       return reply.type(row.mime_type).send(data)
     },
   )
