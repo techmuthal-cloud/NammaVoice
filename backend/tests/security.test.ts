@@ -59,6 +59,7 @@ describe('Phase 7 Security, Access Control, Upload, and Routing Regression Tests
       loadConfig({
         NODE_ENV: 'test',
         UPLOAD_DIR: uploadDir,
+        ENABLE_DEMO_ADMIN: 'false',
       }),
     )
     adminEnabledApp = await buildApp(
@@ -79,7 +80,7 @@ describe('Phase 7 Security, Access Control, Upload, and Routing Regression Tests
     await fs.rm(uploadDir, { recursive: true, force: true })
   })
 
-  it('disables demonstration admin by default when no token/flag is configured', async () => {
+  it('disables admin endpoints when ENABLE_DEMO_ADMIN=false', async () => {
     const res = await defaultApp.inject({
       method: 'GET',
       url: '/api/v1/admin/complaints',

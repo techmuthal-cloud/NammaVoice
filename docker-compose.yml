@@ -24,7 +24,7 @@ services:
       DATABASE_URL: postgresql://nammavoice:nammavoice@postgres:5432/nammavoice
       CORS_ORIGIN: http://localhost:3000
       UPLOAD_DIR: /app/backend/data/evidence
-      ENABLE_DEMO_ADMIN: 'false'
+      ENABLE_DEMO_ADMIN: 'true'
     volumes:
       - evidence_data:/app/backend/data/evidence
     depends_on:

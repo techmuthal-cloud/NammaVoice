@@ -337,12 +337,11 @@ test('complete citizen journey via REST API, draft preservation on error, and ad
   ).toBeVisible()
   await expect(page.getByText('Deep pothole near school gate')).toBeVisible()
 
-  // 7. Admin dashboard status update (operator authorizes with server token)
+  // 7. Admin dashboard status update (opens directly with no token required)
   await page.goto('/admin')
   await expect(
     page.getByRole('heading', { name: 'Operations Admin Dashboard' }),
   ).toBeVisible()
-  await page.getByLabel('Operator access token').fill('local-e2e-demo-token')
   const responseInput = page.getByLabel(/Operator response for NV-/)
   await responseInput.fill('Crew dispatched for inspection')
   const statusSelect = page.getByLabel(/Update status for NV-/)

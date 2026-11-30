@@ -28,20 +28,22 @@ const allowedTransitions: Record<ComplaintStatus, ComplaintStatus[]> = {
 
 function buildAdminGuard(config: AppConfig) {
   return async function requireDemoAdmin(request: FastifyRequest) {
-    if (!config.enableDemoAdmin || !config.demoAdminToken) {
+    if (!config.enableDemoAdmin) {
       throw new AppError(
         403,
         'ADMIN_DISABLED',
-        'Demonstration admin endpoints are disabled in this environment.',
+        'Admin endpoints are disabled in this environment.',
       )
     }
-    const token = request.headers['x-demo-admin-token']
-    if (typeof token !== 'string' || token !== config.demoAdminToken) {
-      throw new AppError(
-        401,
-        'ADMIN_UNAUTHORIZED',
-        'Valid demonstration admin token is required.',
-      )
+    if (config.demoAdminToken) {
+      const token = request.headers['x-demo-admin-token']
+      if (typeof token !== 'string' || token !== config.demoAdminToken) {
+        throw new AppError(
+          401,
+          'ADMIN_UNAUTHORIZED',
+          'Valid admin token is required.',
+        )
+      }
     }
   }
 }

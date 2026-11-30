@@ -151,9 +151,14 @@ async function main() {
   })
   assert.equal(crossRes.status, 404)
 
-  // 8. Demo admin disabled by default
+  // 8. Admin portal is enabled & returns created complaint without extra token config
   const adminRes = await fetch(`${BASE_URL}/api/v1/admin/complaints`)
-  assert.equal(adminRes.status, 403)
+  assert.equal(adminRes.status, 200)
+  const adminJson = await adminRes.json()
+  assert.ok(
+    adminJson.complaints.some((c) => c.id === complaintId),
+    'Created citizen complaint must appear in admin queue',
+  )
 
   await fs.writeFile(
     stateFile,

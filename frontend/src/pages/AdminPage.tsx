@@ -19,13 +19,7 @@ import {
   Skeleton,
 } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Fields'
-import {
-  FileText,
-  MapPin,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-} from '@/components/ui/Icon'
+import { FileText, MapPin, RotateCcw } from '@/components/ui/Icon'
 import { useLanguage } from '@/i18n/language'
 import type { Message } from '@/i18n/messages'
 import { apiFetch } from '@/services/api/apiClient'
@@ -64,20 +58,8 @@ interface AdminMapItem {
   city: string | null
 }
 
-function getInitialToken(): string {
-  if (typeof window !== 'undefined') {
-    const stored = window.sessionStorage.getItem('nv_demo_admin_token')
-    if (stored) return stored
-  }
-  if (import.meta.env.DEV && import.meta.env.VITE_DEV_ADMIN_TOKEN) {
-    return String(import.meta.env.VITE_DEV_ADMIN_TOKEN)
-  }
-  return ''
-}
-
 export function AdminPage() {
   const { locale, t } = useLanguage()
-  const [adminToken, setAdminToken] = useState<string>(getInitialToken)
   const [complaints, setComplaints] = useState<AdminComplaintItem[]>([])
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null)
   const [mapItems, setMapItems] = useState<AdminMapItem[]>([])
@@ -86,7 +68,9 @@ export function AdminPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [statusNotes, setStatusNotes] = useState<Record<string, string>>({})
-  const [evidenceUrls, setEvidenceUrls] = useState<Record<string, string>>({})
+  const [expandedEvidence, setExpandedEvidence] = useState<
+    Record<string, boolean>
+  >({})
   const [loading, setLoading] = useState(false)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
@@ -97,23 +81,7 @@ export function AdminPage() {
     return () => clearTimeout(timer)
   }, [search])
 
-  const handleTokenChange = (value: string) => {
-    setAdminToken(value)
-    if (typeof window !== 'undefined') {
-      if (value.trim()) {
-        window.sessionStorage.setItem('nv_demo_admin_token', value.trim())
-      } else {
-        window.sessionStorage.removeItem('nv_demo_admin_token')
-      }
-    }
-  }
-
   const fetchAdminSnapshot = useCallback(async () => {
-    const token = adminToken.trim()
-    if (!token) {
-      return { complaints: [], analytics: null, mapItems: [] }
-    }
-    const headers = { 'x-demo-admin-token': token }
     const params = new URLSearchParams()
     if (statusFilter !== 'all') params.set('status', statusFilter)
     if (categoryFilter !== 'all') params.set('category', categoryFilter)
@@ -122,17 +90,17 @@ export function AdminPage() {
     const [listRes, analyticsRes, mapRes] = await Promise.all([
       apiFetch<{ complaints: AdminComplaintItem[] }>(
         `/api/v1/admin/complaints?${params.toString()}`,
-        { headers },
+        {},
         false,
       ),
       apiFetch<{ analytics: AdminAnalytics }>(
         '/api/v1/admin/analytics',
-        { headers },
+        {},
         false,
       ),
       apiFetch<{ markers: AdminMapItem[] }>(
         '/api/v1/admin/map',
-        { headers },
+        {},
         false,
       ).catch(() => ({ markers: [] as AdminMapItem[] })),
     ])
@@ -141,17 +109,9 @@ export function AdminPage() {
       analytics: analyticsRes.analytics,
       mapItems: mapRes.markers ?? [],
     }
-  }, [adminToken, categoryFilter, debouncedSearch, statusFilter])
+  }, [categoryFilter, debouncedSearch, statusFilter])
 
   const refreshNow = useCallback(async () => {
-    if (!adminToken.trim()) {
-      setComplaints([])
-      setAnalytics(null)
-      setMapItems([])
-      setLastSyncedAt(null)
-      setError(null)
-      return
-    }
     setLoading(true)
     try {
       const data = await fetchAdminSnapshot()
@@ -167,7 +127,7 @@ export function AdminPage() {
     } finally {
       setLoading(false)
     }
-  }, [adminToken, fetchAdminSnapshot])
+  }, [fetchAdminSnapshot])
 
   useEffect(() => {
     let active = true
@@ -177,11 +137,7 @@ export function AdminPage() {
         setComplaints(data.complaints)
         setAnalytics(data.analytics)
         setMapItems(data.mapItems)
-        if (adminToken.trim()) {
-          setLastSyncedAt(new Date().toLocaleTimeString())
-        } else {
-          setLastSyncedAt(null)
-        }
+        setLastSyncedAt(new Date().toLocaleTimeString())
         setError(null)
       })
       .catch((err) => {
@@ -195,16 +151,15 @@ export function AdminPage() {
     return () => {
       active = false
     }
-  }, [adminToken, fetchAdminSnapshot])
+  }, [fetchAdminSnapshot])
 
   useEffect(() => {
-    if (!adminToken.trim()) return
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return
       void refreshNow()
     }, 30000)
     return () => clearInterval(timer)
-  }, [adminToken, refreshNow])
+  }, [refreshNow])
 
   const handleStatusChange = async (id: string, status: ComplaintStatus) => {
     setError(null)
@@ -215,10 +170,7 @@ export function AdminPage() {
         `/api/v1/admin/complaints/${encodeURIComponent(id)}/status`,
         {
           method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-demo-admin-token': adminToken.trim(),
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status, detail }),
         },
         false,
@@ -229,25 +181,6 @@ export function AdminPage() {
       setError(err instanceof Error ? err.message : 'Could not update status.')
     } finally {
       setUpdatingId(null)
-    }
-  }
-
-  const handleLoadEvidence = async (
-    complaintId: string,
-    evidenceId: string,
-  ) => {
-    if (!adminToken.trim()) return
-    try {
-      const res = await fetch(
-        `/api/v1/admin/complaints/${encodeURIComponent(complaintId)}/evidence/${encodeURIComponent(evidenceId)}`,
-        { headers: { 'x-demo-admin-token': adminToken.trim() } },
-      )
-      if (!res.ok) return
-      const blob = await res.blob()
-      const objectUrl = URL.createObjectURL(blob)
-      setEvidenceUrls((prev) => ({ ...prev, [complaintId]: objectUrl }))
-    } catch {
-      // Ignore transient evidence preview fetch failures
     }
   }
 
@@ -271,58 +204,31 @@ export function AdminPage() {
   const total = analytics?.totalComplaints ?? 0
   const resolved = analytics?.resolvedComplaints ?? 0
   const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0
-  const isAuthorized = Boolean(adminToken.trim()) && !error
 
   return (
     <div lang={locale} className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader title="Operations Admin Dashboard">
           <p>
-            Protected civic operations command center backed directly by
-            PostgreSQL records. Authorized updates sync to the citizen portal.
+            Live civic operations command center backed directly by PostgreSQL
+            records. All citizen complaints and status updates sync
+            automatically.
           </p>
         </PageHeader>
         <div className="flex flex-wrap items-center gap-2">
-          {lastSyncedAt && isAuthorized && (
+          {lastSyncedAt && (
             <Badge tone="success">Auto-sync · {lastSyncedAt}</Badge>
           )}
           <Button
             variant="outline"
             onClick={() => void refreshNow()}
-            disabled={!adminToken.trim() || loading}
+            disabled={loading}
           >
             <RotateCcw size={16} aria-hidden="true" />
             <span>{loading ? 'Syncing…' : 'Refresh queue'}</span>
           </Button>
         </div>
       </div>
-
-      <Card className="p-5">
-        <div className="civic-grid items-end">
-          <div className="civic-col-8">
-            <Input
-              label="Operator access token"
-              type="password"
-              value={adminToken}
-              onChange={(e) => handleTokenChange(e.target.value)}
-              placeholder="Enter server DEMO_ADMIN_TOKEN"
-            />
-          </div>
-          <div className="civic-col-4 flex items-center gap-2 text-sm text-muted">
-            {isAuthorized ? (
-              <>
-                <ShieldCheck size={18} aria-hidden="true" />
-                <span>Authorized operator session active</span>
-              </>
-            ) : (
-              <>
-                <ShieldAlert size={18} aria-hidden="true" />
-                <span>Server authorization required (401/403 locked)</span>
-              </>
-            )}
-          </div>
-        </div>
-      </Card>
 
       {error && (
         <Alert tone="error" title="Admin API notice">
@@ -411,9 +317,8 @@ export function AdminPage() {
           ) : complaints.length === 0 ? (
             <EmptyState title="No matching complaints">
               <p>
-                {adminToken.trim()
-                  ? 'Submit a complaint in the citizen flow to triage it here.'
-                  : 'Enter a valid server operator token to inspect live citizen records.'}
+                Create a complaint in the citizen flow and it will appear here
+                automatically.
               </p>
             </EmptyState>
           ) : (
@@ -473,23 +378,23 @@ export function AdminPage() {
                           <FileText size={14} aria-hidden="true" />
                           {item.evidence.name}
                         </span>
-                        {!evidenceUrls[item.id] && (
-                          <Button
-                            variant="outline"
-                            onClick={() =>
-                              void handleLoadEvidence(
-                                item.id,
-                                item.evidence!.id,
-                              )
-                            }
-                          >
-                            View evidence photo
-                          </Button>
-                        )}
+                        <Button
+                          variant="outline"
+                          onClick={() =>
+                            setExpandedEvidence((prev) => ({
+                              ...prev,
+                              [item.id]: !prev[item.id],
+                            }))
+                          }
+                        >
+                          {expandedEvidence[item.id]
+                            ? 'Hide photo'
+                            : 'View evidence photo'}
+                        </Button>
                       </div>
-                      {evidenceUrls[item.id] && (
+                      {expandedEvidence[item.id] && (
                         <img
-                          src={evidenceUrls[item.id]}
+                          src={`/api/v1/admin/complaints/${encodeURIComponent(item.id)}/evidence/${encodeURIComponent(item.evidence.id)}`}
                           alt={`Evidence for ${item.reference}`}
                           className="max-h-48 rounded-md border border-border object-contain"
                         />
