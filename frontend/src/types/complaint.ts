@@ -64,6 +64,7 @@ export interface StatusHistoryEntry {
   status: ComplaintStatus
   timestamp: string
   detail?: string
+  actorType?: 'citizen' | 'system' | 'demo_admin'
 }
 
 export interface ComplaintRecord {

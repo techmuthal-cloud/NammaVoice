@@ -28,8 +28,12 @@ Open **http://localhost:3000** in your browser.
 
 ```bash
 pnpm install
+# Start backend (add ENABLE_DEMO_ADMIN=true DEMO_ADMIN_TOKEN=<16+ chars> to test Admin portal)
 pnpm --filter ./backend dev
+# Citizen portal on http://localhost:3000
 pnpm dev
+# Optional separate Admin portal on http://localhost:3001
+pnpm dev:admin
 ```
 
 ## Testing
@@ -51,4 +55,4 @@ pnpm dev
 
 - [docs/TASKS.md](docs/TASKS.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)
 - [docs/AUTHORITY_DIRECTORY.md](docs/AUTHORITY_DIRECTORY.md) · [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) · [docs/QA_REPORT.md](docs/QA_REPORT.md)
-- [docs/CI_CD.md](docs/CI_CD.md) · [docs/MANUAL_VOICE_TEST.md](docs/MANUAL_VOICE_TEST.md) · [docs/HACKATHON_SUBMISSION_CHECKLIST.md](docs/HACKATHON_SUBMISSION_CHECKLIST.md)
+- [docs/CI_CD.md](docs/CI_CD.md) · [docs/MANUAL_VOICE_TEST.md](docs/MANUAL_VOICE_TEST.md) · [docs/END_TO_END_VERIFICATION.md](docs/END_TO_END_VERIFICATION.md) · [docs/HACKATHON_SUBMISSION_CHECKLIST.md](docs/HACKATHON_SUBMISSION_CHECKLIST.md)

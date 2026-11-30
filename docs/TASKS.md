@@ -74,6 +74,7 @@ Plan: inspect the workspace and preserve existing files, write requirements and 
 - [x] Created `.github/workflows/ci.yml` with `quality-and-tests` and `docker-release-smoke` jobs on `ubuntu-latest`.
 - [x] Updated `README.md`, `docs/CI_CD.md`, `docs/MANUAL_VOICE_TEST.md`, and `docs/HACKATHON_SUBMISSION_CHECKLIST.md`.
 - [x] Verified GitHub Actions CI + Docker Compose run on `main` ([Run `46167287254`](https://github.com/techmuthal-cloud/NammaVoice/actions/runs/46167287254), commit `0bbffa6f8413d63e918bb9e75fbe973de47bbf88`): both `quality-and-tests` and `docker-release-smoke` (keyless startup, real PostgreSQL 16, container restart persistence) **PASSED**.
+- [x] Completed final end-to-end Citizen -> Evidence -> Admin -> Citizen audit & verification ([docs/END_TO_END_VERIFICATION.md](docs/END_TO_END_VERIFICATION.md), [docs/DATA_INTEGRATION_AUDIT.md](docs/DATA_INTEGRATION_AUDIT.md), [docs/VOICE_INTERACTION_FIX.md](docs/VOICE_INTERACTION_FIX.md)), enforcing server-side `DEMO_ADMIN_TOKEN` protection and `19/19` backend + `19/19` frontend unit + `13/13` Playwright checks.
 - [x] Manual physical-microphone testing reported completed by user (`docs/MANUAL_VOICE_TEST.md`; per-language transcript details pending optional log entry).
 
 ## Pending milestones

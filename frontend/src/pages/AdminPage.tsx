@@ -1,6 +1,5 @@
-import type { AdminAnalytics } from '@nammavoice/shared-types'
+import type { AdminAnalytics, EvidenceMetadata } from '@nammavoice/shared-types'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { StatusBadge } from '@/components/complaints/StatusBadge'
 import {
   statusTones,
@@ -20,7 +19,13 @@ import {
   Skeleton,
 } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Fields'
-import { MapPin, RotateCcw } from '@/components/ui/Icon'
+import {
+  FileText,
+  MapPin,
+  RotateCcw,
+  ShieldAlert,
+  ShieldCheck,
+} from '@/components/ui/Icon'
 import { useLanguage } from '@/i18n/language'
 import type { Message } from '@/i18n/messages'
 import { apiFetch } from '@/services/api/apiClient'
@@ -38,10 +43,14 @@ interface AdminComplaintItem {
   reference: string
   category: string
   title: string
+  description?: string
+  reportedDuration?: string
   status: ComplaintStatus
   submissionMode: string
   urgency: string
   location: string
+  evidence?: EvidenceMetadata | null
+  latestResponse?: string | null
   createdAt: string
 }
 
@@ -55,8 +64,20 @@ interface AdminMapItem {
   city: string | null
 }
 
+function getInitialToken(): string {
+  if (typeof window !== 'undefined') {
+    const stored = window.sessionStorage.getItem('nv_demo_admin_token')
+    if (stored) return stored
+  }
+  if (import.meta.env.DEV && import.meta.env.VITE_DEV_ADMIN_TOKEN) {
+    return String(import.meta.env.VITE_DEV_ADMIN_TOKEN)
+  }
+  return ''
+}
+
 export function AdminPage() {
   const { locale, t } = useLanguage()
+  const [adminToken, setAdminToken] = useState<string>(getInitialToken)
   const [complaints, setComplaints] = useState<AdminComplaintItem[]>([])
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null)
   const [mapItems, setMapItems] = useState<AdminMapItem[]>([])
@@ -65,6 +86,7 @@ export function AdminPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [statusNotes, setStatusNotes] = useState<Record<string, string>>({})
+  const [evidenceUrls, setEvidenceUrls] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
@@ -75,7 +97,23 @@ export function AdminPage() {
     return () => clearTimeout(timer)
   }, [search])
 
+  const handleTokenChange = (value: string) => {
+    setAdminToken(value)
+    if (typeof window !== 'undefined') {
+      if (value.trim()) {
+        window.sessionStorage.setItem('nv_demo_admin_token', value.trim())
+      } else {
+        window.sessionStorage.removeItem('nv_demo_admin_token')
+      }
+    }
+  }
+
   const fetchAdminSnapshot = useCallback(async () => {
+    const token = adminToken.trim()
+    if (!token) {
+      return { complaints: [], analytics: null, mapItems: [] }
+    }
+    const headers = { 'x-demo-admin-token': token }
     const params = new URLSearchParams()
     if (statusFilter !== 'all') params.set('status', statusFilter)
     if (categoryFilter !== 'all') params.set('category', categoryFilter)
@@ -84,17 +122,17 @@ export function AdminPage() {
     const [listRes, analyticsRes, mapRes] = await Promise.all([
       apiFetch<{ complaints: AdminComplaintItem[] }>(
         `/api/v1/admin/complaints?${params.toString()}`,
-        {},
+        { headers },
         false,
       ),
       apiFetch<{ analytics: AdminAnalytics }>(
         '/api/v1/admin/analytics',
-        {},
+        { headers },
         false,
       ),
       apiFetch<{ markers: AdminMapItem[] }>(
         '/api/v1/admin/map',
-        {},
+        { headers },
         false,
       ).catch(() => ({ markers: [] as AdminMapItem[] })),
     ])
@@ -103,9 +141,17 @@ export function AdminPage() {
       analytics: analyticsRes.analytics,
       mapItems: mapRes.markers ?? [],
     }
-  }, [categoryFilter, debouncedSearch, statusFilter])
+  }, [adminToken, categoryFilter, debouncedSearch, statusFilter])
 
   const refreshNow = useCallback(async () => {
+    if (!adminToken.trim()) {
+      setComplaints([])
+      setAnalytics(null)
+      setMapItems([])
+      setLastSyncedAt(null)
+      setError(null)
+      return
+    }
     setLoading(true)
     try {
       const data = await fetchAdminSnapshot()
@@ -121,7 +167,7 @@ export function AdminPage() {
     } finally {
       setLoading(false)
     }
-  }, [fetchAdminSnapshot])
+  }, [adminToken, fetchAdminSnapshot])
 
   useEffect(() => {
     let active = true
@@ -131,7 +177,11 @@ export function AdminPage() {
         setComplaints(data.complaints)
         setAnalytics(data.analytics)
         setMapItems(data.mapItems)
-        setLastSyncedAt(new Date().toLocaleTimeString())
+        if (adminToken.trim()) {
+          setLastSyncedAt(new Date().toLocaleTimeString())
+        } else {
+          setLastSyncedAt(null)
+        }
         setError(null)
       })
       .catch((err) => {
@@ -145,16 +195,16 @@ export function AdminPage() {
     return () => {
       active = false
     }
-  }, [fetchAdminSnapshot])
+  }, [adminToken, fetchAdminSnapshot])
 
-  // Auto-poll every 30s when tab is visible so new citizen submissions appear automatically
   useEffect(() => {
+    if (!adminToken.trim()) return
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return
       void refreshNow()
     }, 30000)
     return () => clearInterval(timer)
-  }, [refreshNow])
+  }, [adminToken, refreshNow])
 
   const handleStatusChange = async (id: string, status: ComplaintStatus) => {
     setError(null)
@@ -165,7 +215,10 @@ export function AdminPage() {
         `/api/v1/admin/complaints/${encodeURIComponent(id)}/status`,
         {
           method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-demo-admin-token': adminToken.trim(),
+          },
           body: JSON.stringify({ status, detail }),
         },
         false,
@@ -176,6 +229,25 @@ export function AdminPage() {
       setError(err instanceof Error ? err.message : 'Could not update status.')
     } finally {
       setUpdatingId(null)
+    }
+  }
+
+  const handleLoadEvidence = async (
+    complaintId: string,
+    evidenceId: string,
+  ) => {
+    if (!adminToken.trim()) return
+    try {
+      const res = await fetch(
+        `/api/v1/admin/complaints/${encodeURIComponent(complaintId)}/evidence/${encodeURIComponent(evidenceId)}`,
+        { headers: { 'x-demo-admin-token': adminToken.trim() } },
+      )
+      if (!res.ok) return
+      const blob = await res.blob()
+      const objectUrl = URL.createObjectURL(blob)
+      setEvidenceUrls((prev) => ({ ...prev, [complaintId]: objectUrl }))
+    } catch {
+      // Ignore transient evidence preview fetch failures
     }
   }
 
@@ -199,30 +271,58 @@ export function AdminPage() {
   const total = analytics?.totalComplaints ?? 0
   const resolved = analytics?.resolvedComplaints ?? 0
   const resolutionRate = total > 0 ? Math.round((resolved / total) * 100) : 0
+  const isAuthorized = Boolean(adminToken.trim()) && !error
 
   return (
     <div lang={locale} className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader title="Operations Admin Dashboard">
           <p>
-            Live civic operations command center backed directly by PostgreSQL
-            records. Citizen submissions appear here automatically.
+            Protected civic operations command center backed directly by
+            PostgreSQL records. Authorized updates sync to the citizen portal.
           </p>
         </PageHeader>
         <div className="flex flex-wrap items-center gap-2">
-          {lastSyncedAt && (
+          {lastSyncedAt && isAuthorized && (
             <Badge tone="success">Auto-sync · {lastSyncedAt}</Badge>
           )}
           <Button
             variant="outline"
             onClick={() => void refreshNow()}
-            disabled={loading}
+            disabled={!adminToken.trim() || loading}
           >
             <RotateCcw size={16} aria-hidden="true" />
             <span>{loading ? 'Syncing…' : 'Refresh queue'}</span>
           </Button>
         </div>
       </div>
+
+      <Card className="p-5">
+        <div className="civic-grid items-end">
+          <div className="civic-col-8">
+            <Input
+              label="Operator access token"
+              type="password"
+              value={adminToken}
+              onChange={(e) => handleTokenChange(e.target.value)}
+              placeholder="Enter server DEMO_ADMIN_TOKEN"
+            />
+          </div>
+          <div className="civic-col-4 flex items-center gap-2 text-sm text-muted">
+            {isAuthorized ? (
+              <>
+                <ShieldCheck size={18} aria-hidden="true" />
+                <span>Authorized operator session active</span>
+              </>
+            ) : (
+              <>
+                <ShieldAlert size={18} aria-hidden="true" />
+                <span>Server authorization required (401/403 locked)</span>
+              </>
+            )}
+          </div>
+        </div>
+      </Card>
 
       {error && (
         <Alert tone="error" title="Admin API notice">
@@ -311,8 +411,9 @@ export function AdminPage() {
           ) : complaints.length === 0 ? (
             <EmptyState title="No matching complaints">
               <p>
-                Create a complaint in the citizen flow and it will appear here
-                automatically.
+                {adminToken.trim()
+                  ? 'Submit a complaint in the citizen flow to triage it here.'
+                  : 'Enter a valid server operator token to inspect live citizen records.'}
               </p>
             </EmptyState>
           ) : (
@@ -321,12 +422,9 @@ export function AdminPage() {
                 <Card key={item.id} className="space-y-4 p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <Link
-                        to={`/complaints/${item.id}`}
-                        className="text-base font-semibold text-primary underline-offset-4 hover:underline"
-                      >
+                      <h3 className="text-base font-semibold text-primary">
                         {item.reference} · {item.title}
-                      </Link>
+                      </h3>
                       <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
                         <span>{t(`cat_${item.category}` as Message)}</span>
                         <span>·</span>
@@ -334,6 +432,12 @@ export function AdminPage() {
                           <MapPin size={12} aria-hidden="true" />
                           {item.location}
                         </span>
+                        {item.reportedDuration && (
+                          <>
+                            <span>·</span>
+                            <span>{item.reportedDuration}</span>
+                          </>
+                        )}
                         <span>·</span>
                         <span>
                           {new Date(item.createdAt).toLocaleDateString()}
@@ -356,9 +460,52 @@ export function AdminPage() {
                     </div>
                   </div>
 
+                  {item.description && (
+                    <p className="text-sm text-foreground">
+                      {item.description}
+                    </p>
+                  )}
+
+                  {item.evidence && (
+                    <div className="space-y-2 rounded-lg border border-border p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+                          <FileText size={14} aria-hidden="true" />
+                          {item.evidence.name}
+                        </span>
+                        {!evidenceUrls[item.id] && (
+                          <Button
+                            variant="outline"
+                            onClick={() =>
+                              void handleLoadEvidence(
+                                item.id,
+                                item.evidence!.id,
+                              )
+                            }
+                          >
+                            View evidence photo
+                          </Button>
+                        )}
+                      </div>
+                      {evidenceUrls[item.id] && (
+                        <img
+                          src={evidenceUrls[item.id]}
+                          alt={`Evidence for ${item.reference}`}
+                          className="max-h-48 rounded-md border border-border object-contain"
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {item.latestResponse && (
+                    <p className="rounded-lg bg-background p-3 text-xs text-muted">
+                      <strong>Latest note:</strong> {item.latestResponse}
+                    </p>
+                  )}
+
                   <div className="grid gap-3 border-t border-border pt-3 sm:grid-cols-2">
                     <Input
-                      label={`Operator note for ${item.reference}`}
+                      label={`Operator response for ${item.reference}`}
                       value={statusNotes[item.id] ?? ''}
                       onChange={(e) =>
                         setStatusNotes((prev) => ({
@@ -366,7 +513,7 @@ export function AdminPage() {
                           [item.id]: e.target.value,
                         }))
                       }
-                      placeholder="Optional field dispatch note"
+                      placeholder="Add response for citizen timeline"
                     />
                     <Select
                       label={`Update status for ${item.reference}`}

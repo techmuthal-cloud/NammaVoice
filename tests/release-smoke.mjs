@@ -1,4 +1,4 @@
-/* global process, fetch, console */
+/* global process, fetch, console, FormData, Blob */
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 
@@ -89,6 +89,36 @@ async function main() {
   assert.equal(createRes.status, 201)
   const created = await createRes.json()
   const complaintId = created.complaint.id
+
+  // 5b. Attach valid PNG evidence & retrieve as owner
+  const form = new FormData()
+  const pngBytes = new Uint8Array([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+  ])
+  form.append(
+    'file',
+    new Blob([pngBytes], { type: 'image/png' }),
+    'smoke-proof.png',
+  )
+  const evUpload = await fetch(
+    `${BASE_URL}/api/v1/complaints/${complaintId}/evidence`,
+    {
+      method: 'POST',
+      headers: { cookie: cookieA },
+      body: form,
+    },
+  )
+  assert.equal(evUpload.status, 201)
+  const evJson = await evUpload.json()
+  assert.equal(evJson.evidence.type, 'image/png')
+
+  const evGet = await fetch(
+    `${BASE_URL}/api/v1/complaints/${complaintId}/evidence/${evJson.evidence.id}`,
+    {
+      headers: { cookie: cookieA },
+    },
+  )
+  assert.equal(evGet.status, 200)
 
   // 6. Idempotent retry -> 200, conflict -> 409
   const retryRes = await fetch(`${BASE_URL}/api/v1/complaints`, {

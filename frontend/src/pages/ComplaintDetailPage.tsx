@@ -51,7 +51,7 @@ export function ComplaintDetailPage() {
               setEvidenceUrl(objectUrl)
             } else if (active && found.evidence?.id) {
               setEvidenceUrl(
-                `/api/v1/complaints/${encodeURIComponent(found.id)}/evidence`,
+                `/api/v1/complaints/${encodeURIComponent(found.id)}/evidence/${encodeURIComponent(found.evidence.id)}`,
               )
             }
           })
@@ -69,6 +69,22 @@ export function ComplaintDetailPage() {
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [id, retryTick, t])
+
+  useEffect(() => {
+    if (!id) return
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return
+      void complaintRepository
+        .getById(id)
+        .then((fresh) => {
+          if (fresh) setRecord(fresh)
+        })
+        .catch(() => {
+          // Preserve visible record on transient background poll failure
+        })
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [id])
 
   if (!loaded) {
     return (
@@ -100,12 +116,21 @@ export function ComplaintDetailPage() {
 
   if (!record) return null
 
+  const latestAdminEntry = [...record.statusHistory]
+    .reverse()
+    .find((entry) => entry.actorType === 'demo_admin' && entry.detail)
+
   return (
     <div lang={locale} className="mx-auto max-w-2xl space-y-6">
-      <Button variant="ghost" onClick={() => navigate('/complaints')}>
-        <ArrowLeft size={16} aria-hidden="true" />
-        <span>Back to complaints</span>
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="ghost" onClick={() => navigate('/complaints')}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Back to complaints</span>
+        </Button>
+        <Button variant="outline" onClick={handleRetry}>
+          <span>{t('retry')}</span>
+        </Button>
+      </div>
 
       <PageHeader title={record.title}>
         <p>{record.reference}</p>
@@ -117,6 +142,19 @@ export function ComplaintDetailPage() {
         <Badge tone="neutral">{t(`cat_${record.category}` as Message)}</Badge>
         <Badge tone="neutral">{t(`urg_${record.urgency}` as Message)}</Badge>
       </div>
+
+      {latestAdminEntry && (
+        <Card className="border-l-4 border-primary space-y-1 p-4 text-sm">
+          <p className="font-semibold text-primary">
+            Latest administrative response (Internal prototype status)
+          </p>
+          <p>{latestAdminEntry.detail}</p>
+          <p className="text-xs text-muted">
+            Updated {new Date(latestAdminEntry.timestamp).toLocaleString()} ·
+            Not an official government portal status
+          </p>
+        </Card>
+      )}
 
       <Card className="space-y-3 p-5 text-sm">
         <h2 className="text-base font-semibold text-primary">Description</h2>
