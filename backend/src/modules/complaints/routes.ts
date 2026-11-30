@@ -5,6 +5,8 @@ import type { FastifyInstance } from 'fastify'
 import {
   createComplaintSchema,
   listComplaintsQuerySchema,
+  recoverComplaintSchema,
+  reopenComplaintSchema,
   uuidParamSchema,
 } from '@nammavoice/validation'
 import type { AppConfig } from '../../config/env.js'
@@ -70,12 +72,15 @@ export function registerComplaintRoutes(
           ? headerKey.trim()
           : parsed.data.draftId
 
-      const { record, created } = await repo.create(
+      const { record, created, recoveryCode } = await repo.create(
         request.guestSessionId!,
         idempotencyKey,
         parsed.data,
       )
-      return reply.status(created ? 201 : 200).send({ complaint: record })
+      return reply.status(created ? 201 : 200).send({
+        complaint: record,
+        ...(recoveryCode ? { recoveryCode } : {}),
+      })
     },
   )
 
@@ -219,6 +224,85 @@ export function registerComplaintRoutes(
       )
       const data = await fs.readFile(safePath)
       return reply.type(row.mime_type).send(data)
+    },
+  )
+
+  app.post(
+    '/api/v1/complaints/recover',
+    {
+      preHandler: requireGuestSession,
+      config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
+    },
+    async (request) => {
+      const parsed = recoverComplaintSchema.safeParse(request.body)
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'Valid reference ID and recovery code are required.',
+        )
+      }
+      const recovered = await repo.recoverByCode(
+        request.guestSessionId!,
+        parsed.data.reference,
+        parsed.data.recoveryCode,
+      )
+      if (!recovered) {
+        throw new AppError(
+          404,
+          'RECOVERY_FAILED',
+          'No complaint matched the supplied reference ID and recovery credential.',
+        )
+      }
+      return { complaint: recovered }
+    },
+  )
+
+  app.post(
+    '/api/v1/complaints/:id/reopen',
+    { preHandler: requireGuestSession },
+    async (request) => {
+      const idCheck = uuidParamSchema.safeParse(request.params)
+      const bodyCheck = reopenComplaintSchema.safeParse(request.body)
+      if (!idCheck.success || !bodyCheck.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'Valid complaint ID and reopening reason are required.',
+        )
+      }
+      const complaint = await repo.reopenOwned(
+        request.guestSessionId!,
+        idCheck.data.id,
+        bodyCheck.data.reason,
+      )
+      return { complaint }
+    },
+  )
+
+  app.delete(
+    '/api/v1/complaints/:id',
+    { preHandler: requireGuestSession },
+    async (request) => {
+      const idCheck = uuidParamSchema.safeParse(request.params)
+      if (!idCheck.success) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Invalid complaint ID.')
+      }
+      const result = await repo.deleteOwned(
+        request.guestSessionId!,
+        idCheck.data.id,
+      )
+      if (!result.deleted) {
+        throw new AppError(404, 'NOT_FOUND', 'Complaint record not found.')
+      }
+      for (const key of result.evidenceStorageKeys) {
+        const safePath = path.join(
+          path.resolve(config.uploadDir),
+          path.basename(key),
+        )
+        await fs.unlink(safePath).catch(() => undefined)
+      }
+      return { status: 'deleted', id: idCheck.data.id }
     },
   )
 }

@@ -29,6 +29,12 @@ interface ComplaintRow {
   status: ComplaintStatus
   submission_mode: SubmissionMode
   reported_duration: string
+  assigned_operator_id?: string | null
+  assigned_department?: string | null
+  service_deadline_at?: string | Date | null
+  escalated_at?: string | Date | null
+  reopen_reason?: string | null
+  recovery_hash?: string | null
   created_at: string | Date
   updated_at: string | Date
   loc_mode: 'gps' | 'manual' | 'unavailable'
@@ -86,6 +92,14 @@ function generateReferenceId(): string {
   const year = new Date().getUTCFullYear()
   const rand = crypto.randomBytes(3).toString('hex').toUpperCase()
   return `NV-${year}-${rand}`
+}
+
+function generateRecoveryCode(): string {
+  return `NVRC-${crypto.randomBytes(8).toString('hex').toUpperCase()}`
+}
+
+function hashRecoveryCode(code: string): string {
+  return crypto.createHash('sha256').update(code.trim()).digest('hex')
 }
 
 async function hydrateRecord(
@@ -155,6 +169,13 @@ async function hydrateRecord(
     evidence,
     status: row.status,
     submissionMode: row.submission_mode,
+    assignedDepartment: row.assigned_department ?? null,
+    assignedOperatorId: row.assigned_operator_id ?? null,
+    serviceDeadlineAt: row.service_deadline_at
+      ? toIso(row.service_deadline_at)
+      : null,
+    escalatedAt: row.escalated_at ? toIso(row.escalated_at) : null,
+    reopenReason: row.reopen_reason ?? null,
     statusHistory,
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
@@ -168,7 +189,11 @@ export class ComplaintRepository {
     sessionId: string,
     idempotencyKey: string,
     payload: CreateComplaintRequest,
-  ): Promise<{ record: ComplaintRecord; created: boolean }> {
+  ): Promise<{
+    record: ComplaintRecord
+    created: boolean
+    recoveryCode?: string
+  }> {
     const payloadHash = computePayloadHash(payload)
 
     return this.db.transaction(async (tx) => {
@@ -196,14 +221,17 @@ export class ComplaintRepository {
 
       const id = crypto.randomUUID()
       const referenceId = generateReferenceId()
+      const recoveryCode = generateRecoveryCode()
+      const recoveryHash = hashRecoveryCode(recoveryCode)
       const now = new Date().toISOString()
 
       await tx.query(
         `INSERT INTO complaints (
           id, reference_id, session_id, idempotency_key, payload_hash,
           category_id, title, description, original_transcript, language,
-          urgency, status, submission_mode, reported_duration, created_at, updated_at
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'tracking','internal',$12,$13,$13)`,
+          urgency, status, submission_mode, reported_duration, recovery_hash,
+          created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'tracking','internal',$12,$13,$14,$14)`,
         [
           id,
           referenceId,
@@ -217,6 +245,7 @@ export class ComplaintRepository {
           payload.preferredLanguage,
           payload.urgency,
           payload.reportedDuration ?? '',
+          recoveryHash,
           now,
         ],
       )
@@ -265,7 +294,11 @@ export class ComplaintRepository {
       if (!inserted) {
         throw new Error('Failed to load created complaint.')
       }
-      return { record: await hydrateRecord(tx, inserted), created: true }
+      return {
+        record: await hydrateRecord(tx, inserted),
+        created: true,
+        recoveryCode,
+      }
     })
   }
 
@@ -379,5 +412,149 @@ export class ComplaintRepository {
       [evidenceId, complaintId, sessionId],
     )
     return res.rows[0] ?? null
+  }
+
+  async recoverByCode(
+    newSessionId: string,
+    reference: string,
+    recoveryCode: string,
+  ): Promise<ComplaintRecord | null> {
+    const candidateHash = hashRecoveryCode(recoveryCode)
+    return this.db.transaction(async (tx) => {
+      const res = await tx.query<ComplaintRow>(
+        `SELECT c.*, c.idempotency_key AS draft_id,
+                l.mode AS loc_mode, l.latitude, l.longitude, l.accuracy_meters,
+                l.address, l.landmark, l.city, l.district, l.state,
+                l.postal_code, l.ward, l.jurisdiction_status
+         FROM complaints c
+         JOIN complaint_locations l ON l.complaint_id = c.id
+         WHERE LOWER(c.reference_id) = LOWER($1)`,
+        [reference.trim()],
+      )
+      const row = res.rows[0]
+      if (!row?.recovery_hash) return null
+
+      const actual = Buffer.from(candidateHash, 'utf8')
+      const expected = Buffer.from(row.recovery_hash, 'utf8')
+      if (
+        actual.length !== expected.length ||
+        !crypto.timingSafeEqual(actual, expected)
+      ) {
+        return null
+      }
+
+      await tx.query(
+        'UPDATE complaints SET session_id = $1, updated_at = $2 WHERE id = $3',
+        [newSessionId, new Date().toISOString(), row.id],
+      )
+      await tx.query(
+        'UPDATE complaint_evidence SET session_id = $1 WHERE complaint_id = $2',
+        [newSessionId, row.id],
+      )
+      await tx.query(
+        `INSERT INTO audit_logs (id, actor_type, actor_id, actor_role, action, target_id, created_at)
+         VALUES ($1, 'citizen', $2, 'citizen', 'complaint_recovered', $3, $4)`,
+        [crypto.randomUUID(), newSessionId, row.id, new Date().toISOString()],
+      )
+      return hydrateRecord(tx, row)
+    })
+  }
+
+  async reopenOwned(
+    sessionId: string,
+    complaintId: string,
+    reason: string,
+  ): Promise<ComplaintRecord> {
+    return this.db.transaction(async (tx) => {
+      const res = await tx.query<ComplaintRow>(
+        `SELECT c.*, c.idempotency_key AS draft_id,
+                l.mode AS loc_mode, l.latitude, l.longitude, l.accuracy_meters,
+                l.address, l.landmark, l.city, l.district, l.state,
+                l.postal_code, l.ward, l.jurisdiction_status
+         FROM complaints c
+         JOIN complaint_locations l ON l.complaint_id = c.id
+         WHERE c.id = $1 AND c.session_id = $2`,
+        [complaintId, sessionId],
+      )
+      const row = res.rows[0]
+      if (!row) {
+        throw new AppError(404, 'NOT_FOUND', 'Complaint record not found.')
+      }
+      if (row.status !== 'resolved' && row.status !== 'closed') {
+        throw new AppError(
+          409,
+          'INVALID_TRANSITION',
+          'Only resolved or closed complaints can be reopened.',
+        )
+      }
+
+      const now = new Date().toISOString()
+      await tx.query(
+        `UPDATE complaints
+         SET status = 'reopened', reopen_reason = $1, updated_at = $2
+         WHERE id = $3`,
+        [reason, now, row.id],
+      )
+      await tx.query(
+        `INSERT INTO complaint_status_history (id, complaint_id, status, detail, actor_type, created_at)
+         VALUES ($1, $2, 'reopened', $3, 'citizen', $4)`,
+        [crypto.randomUUID(), row.id, reason, now],
+      )
+      await tx.query(
+        `INSERT INTO audit_logs (id, actor_type, actor_id, actor_role, action, target_id, metadata_json, created_at)
+         VALUES ($1, 'citizen', $2, 'citizen', 'complaint_reopened', $3, $4, $5)`,
+        [
+          crypto.randomUUID(),
+          sessionId,
+          row.id,
+          JSON.stringify({ from: row.status, to: 'reopened' }),
+          now,
+        ],
+      )
+
+      const updated = await tx.query<ComplaintRow>(
+        `SELECT c.*, c.idempotency_key AS draft_id,
+                l.mode AS loc_mode, l.latitude, l.longitude, l.accuracy_meters,
+                l.address, l.landmark, l.city, l.district, l.state,
+                l.postal_code, l.ward, l.jurisdiction_status
+         FROM complaints c
+         JOIN complaint_locations l ON l.complaint_id = c.id
+         WHERE c.id = $1`,
+        [row.id],
+      )
+      return hydrateRecord(tx, updated.rows[0]!)
+    })
+  }
+
+  async deleteOwned(
+    sessionId: string,
+    complaintId: string,
+  ): Promise<{ deleted: boolean; evidenceStorageKeys: string[] }> {
+    return this.db.transaction(async (tx) => {
+      const check = await tx.query<{ id: string }>(
+        'SELECT id FROM complaints WHERE id = $1 AND session_id = $2',
+        [complaintId, sessionId],
+      )
+      if (check.rows.length === 0) {
+        return { deleted: false, evidenceStorageKeys: [] }
+      }
+      const evRows = await tx.query<{ storage_key: string }>(
+        'SELECT storage_key FROM complaint_evidence WHERE complaint_id = $1',
+        [complaintId],
+      )
+      await tx.query(
+        'DELETE FROM complaints WHERE id = $1 AND session_id = $2',
+        [complaintId, sessionId],
+      )
+      await tx.query(
+        `INSERT INTO audit_logs (id, actor_type, actor_id, actor_role, action, target_id, created_at)
+         VALUES ($1, 'citizen', $2, 'citizen', 'complaint_deleted_by_citizen', $3, $4)`,
+        [crypto.randomUUID(), sessionId, complaintId, new Date().toISOString()],
+      )
+      return {
+        deleted: true,
+        evidenceStorageKeys: evRows.rows.map((r) => r.storage_key),
+      }
+    })
   }
 }

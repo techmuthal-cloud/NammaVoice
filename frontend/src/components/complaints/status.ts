@@ -5,9 +5,14 @@ export const statusTones = {
   confirmed: 'success',
   tracking: 'neutral',
   submitted: 'neutral',
+  underReview: 'warning',
+  assigned: 'neutral',
   acknowledged: 'success',
   inProgress: 'warning',
   resolved: 'success',
+  closed: 'neutral',
+  reopened: 'warning',
+  rejected: 'error',
 } as const satisfies Record<string, Tone>
 
 export type ComplaintStatus = keyof typeof statusTones

@@ -8,14 +8,17 @@ import {
 } from '@/components/complaints/status'
 import { Button } from '@/components/ui/Button'
 import {
+  Alert,
+  Card,
   EmptyState,
   ErrorState,
   PageHeader,
   Skeleton,
 } from '@/components/ui/Feedback'
-import { Select } from '@/components/ui/Fields'
+import { Input, Select } from '@/components/ui/Fields'
 import { useLanguage } from '@/i18n/language'
 import type { Message } from '@/i18n/messages'
+import { complaintRepository } from '@/services/complaintRepository'
 import { useComplaintsStore } from '@/store/useComplaintsStore'
 import { complaintCategories } from '@/types/complaint'
 
@@ -25,6 +28,10 @@ export function ComplaintsPage() {
   const { complaints, loading, error, loadComplaints } = useComplaintsStore()
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [recoverRef, setRecoverRef] = useState('')
+  const [recoverCode, setRecoverCode] = useState('')
+  const [recoverError, setRecoverError] = useState<string | null>(null)
+  const [recovering, setRecovering] = useState(false)
 
   useEffect(() => {
     void loadComplaints()
@@ -132,6 +139,66 @@ export function ComplaintsPage() {
           ))}
         </div>
       )}
+
+      <Card className="space-y-3 p-5">
+        <h2 className="text-base font-semibold text-primary">
+          Recover a previous complaint
+        </h2>
+        <p className="text-xs text-muted">
+          Enter both your Reference ID and private recovery credential. A
+          reference ID alone cannot access private records.
+        </p>
+        {recoverError && (
+          <Alert tone="error" title={t('error')}>
+            {recoverError}
+          </Alert>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            label="Reference ID"
+            value={recoverRef}
+            onChange={(e) => setRecoverRef(e.target.value)}
+            placeholder="NV-2026-XXXXXX"
+          />
+          <Input
+            label="Recovery code"
+            type="password"
+            value={recoverCode}
+            onChange={(e) => setRecoverCode(e.target.value)}
+            placeholder="NVRC-..."
+          />
+        </div>
+        <Button
+          variant="outline"
+          disabled={
+            recovering ||
+            recoverRef.trim().length < 6 ||
+            recoverCode.trim().length < 10
+          }
+          onClick={() => {
+            setRecovering(true)
+            setRecoverError(null)
+            void complaintRepository
+              .recoverByCode(recoverRef.trim(), recoverCode.trim())
+              .then((restored) => {
+                setRecoverRef('')
+                setRecoverCode('')
+                void loadComplaints()
+                navigate(`/complaints/${restored.id}`)
+              })
+              .catch((err) => {
+                setRecoverError(
+                  err instanceof Error
+                    ? err.message
+                    : 'Could not recover complaint.',
+                )
+              })
+              .finally(() => setRecovering(false))
+          }}
+        >
+          {recovering ? t('processing') : 'Restore access'}
+        </Button>
+      </Card>
     </div>
   )
 }

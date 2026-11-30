@@ -82,6 +82,12 @@ export interface ComplaintRecord {
   evidence: EvidenceMetadata | null
   status: ComplaintStatus
   submissionMode: SubmissionMode
+  assignedDepartment?: string | null
+  assignedOperatorId?: string | null
+  serviceDeadlineAt?: string | null
+  escalatedAt?: string | null
+  reopenReason?: string | null
+  recoveryCode?: string
   statusHistory: StatusHistoryEntry[]
   createdAt: string
   updatedAt: string

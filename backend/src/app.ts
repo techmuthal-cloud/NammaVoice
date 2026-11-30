@@ -10,6 +10,7 @@ import type { AppConfig } from './config/env.js'
 import type { Database } from './database/client.js'
 import { registerAdminRoutes } from './modules/admin/routes.js'
 import { registerAiRoutes } from './modules/ai/routes.js'
+import { registerAuthRoutes } from './modules/auth/routes.js'
 import { registerCategoryRoutes } from './modules/categories/routes.js'
 import { registerComplaintRoutes } from './modules/complaints/routes.js'
 import { registerLocationRoutes } from './modules/locations/routes.js'
@@ -22,7 +23,18 @@ export async function buildApp(
   config: AppConfig,
 ): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: config.nodeEnv !== 'test',
+    logger:
+      config.nodeEnv === 'test'
+        ? false
+        : {
+            redact: [
+              'req.headers.cookie',
+              'req.headers["x-demo-admin-token"]',
+              'req.headers["x-csrf-token"]',
+              'req.body.password',
+              'req.body.recoveryCode',
+            ],
+          },
     bodyLimit: 1024 * 1024,
   })
 
@@ -41,6 +53,7 @@ export async function buildApp(
 
   await app.register(cors, {
     origin: config.corsOrigin.split(',').map((o) => o.trim()),
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   })
 
@@ -97,6 +110,7 @@ export async function buildApp(
   registerComplaintRoutes(app, db, config)
   registerLocationRoutes(app, db, config)
   registerRoutingRoutes(app, db)
+  registerAuthRoutes(app, db, config)
   registerAdminRoutes(app, db, config)
   registerAiRoutes(app, config)
 

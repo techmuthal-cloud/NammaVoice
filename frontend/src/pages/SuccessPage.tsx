@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Alert, Badge, Card, ErrorState } from '@/components/ui/Feedback'
 import { useLanguage } from '@/i18n/language'
+import type { Message } from '@/i18n/messages'
 import { complaintRepository } from '@/services/complaintRepository'
 import type { ComplaintRecord } from '@/types/complaint'
 
@@ -13,6 +14,10 @@ export function SuccessPage() {
   const navigate = useNavigate()
   const [record, setRecord] = useState<ComplaintRecord | null>(null)
   const [loaded, setLoaded] = useState(!id)
+  const recoveryCode =
+    id && typeof window !== 'undefined'
+      ? window.sessionStorage.getItem(`nv_recovery_${id}`)
+      : null
 
   useEffect(() => {
     if (!id) return
@@ -60,16 +65,30 @@ export function SuccessPage() {
       </Card>
 
       <Alert tone="neutral" title="What this means">
-        This prototype stores your complaint locally for transparent tracking.
-        It has not been sent to an external government portal.
+        This prototype stores your complaint in the NammaVoice database for
+        transparent tracking. It has not been sent to an external government
+        portal.
       </Alert>
+
+      {recoveryCode && (
+        <Alert tone="warning" title="Private recovery credential (save now)">
+          <p className="mb-1">
+            Use both your Reference ID and this private recovery code to restore
+            access from another browser. A reference ID alone never exposes your
+            report.
+          </p>
+          <code className="block rounded bg-surface px-2 py-1 font-mono text-sm font-semibold text-primary">
+            {recoveryCode}
+          </code>
+        </Alert>
+      )}
 
       <Card className="space-y-2 p-5 text-sm">
         <p>
           <strong>Title:</strong> {record.title}
         </p>
         <p>
-          <strong>Category:</strong> {record.category}
+          <strong>Category:</strong> {t(`cat_${record.category}` as Message)}
         </p>
         <p>
           <strong>Location:</strong>{' '}

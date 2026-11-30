@@ -8,9 +8,9 @@ Indian citizens often struggle with complex, English-heavy government portals wh
 
 ## Architecture
 
-- **Frontend (`frontend/`)**: React 19, Vite, TypeScript, Tailwind CSS, Zustand, MapLibre GL JS (OpenStreetMap tiles with manual fallback), bundled `Inter`, `Noto Sans Kannada`, and `Noto Sans Devanagari` fonts, served via unprivileged Nginx on port `3000`.
-- **Backend (`backend/`)**: Node.js, Fastify v5, TypeScript, Zod validation, OpenAPI (`/api/v1/docs`), HttpOnly anonymous guest sessions, rate limiting, Helmet CSP, and zero-key deterministic AI extraction fallback (`POST /api/v1/ai/extract`).
-- **Database**: PostgreSQL 16 with versioned SQL migrations (`backend/migrations/001_init.sql`, `002_phase6_locations_authorities.sql`) and idempotent seeds (`backend/seeds/`).
+- **Frontend (`frontend/`)**: React 19, Vite, TypeScript, Tailwind CSS, Zustand, MapLibre GL JS (OpenStreetMap tiles + Karnataka/Nominatim search & reverse-geocoding with manual fallback), bundled `Inter`, `Noto Sans Kannada`, and `Noto Sans Devanagari` fonts, served via unprivileged Nginx on port `3000` (with dedicated Admin Portal mode on `:3001`).
+- **Backend (`backend/`)**: Node.js, Fastify v5, TypeScript, Zod validation, OpenAPI (`/api/v1/docs`), HttpOnly anonymous guest sessions (`nv_session`), `scrypt` operator authentication (`nv_op_session`) + CSRF + RBAC (`officer`, `moderator`, `admin`), immutable `audit_logs`, rate limiting, Helmet CSP, and zero-key deterministic AI extraction fallback (`POST /api/v1/ai/extract`).
+- **Database**: PostgreSQL 16 with versioned SQL migrations (`backend/migrations/001_init.sql`–`003_security_rbac_workflow.sql`) and idempotent seeds (`backend/seeds/`).
 
 ## One-Command Keyless Startup (Docker Compose)
 
@@ -28,11 +28,11 @@ Open **http://localhost:3000** in your browser.
 
 ```bash
 pnpm install
-# Start backend (add ENABLE_DEMO_ADMIN=true DEMO_ADMIN_TOKEN=<16+ chars> to test Admin portal)
+# Start backend (provision an operator via CLI or set ENABLE_DEMO_ADMIN=true DEMO_ADMIN_TOKEN=<16+ chars> locally)
 pnpm --filter ./backend dev
 # Citizen portal on http://localhost:3000
 pnpm dev
-# Optional separate Admin portal on http://localhost:3001
+# Separate Admin Operations portal on http://localhost:3001
 pnpm dev:admin
 ```
 
@@ -47,7 +47,7 @@ pnpm dev:admin
 
 ## Security & Prototype Limitations
 
-- **Demo Admin**: Disabled by default (`ENABLE_DEMO_ADMIN=false`). Requires explicit server-side `DEMO_ADMIN_TOKEN` (≥16 chars) to enable locally.
+- **Demo Admin**: Disabled by default (`ENABLE_DEMO_ADMIN=false`). Requires either a PostgreSQL-provisioned operator account (`pnpm --filter ./backend exec tsx src/scripts/provision-admin.ts ...` — `scrypt` hashed password + HttpOnly cookie + CSRF + RBAC) or explicit server-side `ENABLE_DEMO_ADMIN=true` + `DEMO_ADMIN_TOKEN` (≥16 chars).
 - **Government Handoff**: Supports **Internal tracking** and **Assisted official submission** (copyable/downloadable summary + verified `https://` municipal links in [docs/AUTHORITY_DIRECTORY.md](docs/AUTHORITY_DIRECTORY.md)). Direct government API submission is disabled; NammaVoice never fabricates official acknowledgement numbers.
 - **Voice & AI**: Browser Web Speech API may send audio to browser vendor services. When no `OPENAI_API_KEY` or `GEMINI_API_KEY` is configured, deterministic local extraction is used.
 
@@ -55,4 +55,6 @@ pnpm dev:admin
 
 - [docs/TASKS.md](docs/TASKS.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)
 - [docs/AUTHORITY_DIRECTORY.md](docs/AUTHORITY_DIRECTORY.md) · [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) · [docs/QA_REPORT.md](docs/QA_REPORT.md)
-- [docs/CI_CD.md](docs/CI_CD.md) · [docs/MANUAL_VOICE_TEST.md](docs/MANUAL_VOICE_TEST.md) · [docs/END_TO_END_VERIFICATION.md](docs/END_TO_END_VERIFICATION.md) · [docs/HACKATHON_SUBMISSION_CHECKLIST.md](docs/HACKATHON_SUBMISSION_CHECKLIST.md)
+- [docs/FINAL_RELEASE_REPORT.md](docs/FINAL_RELEASE_REPORT.md) · [docs/AUTHENTICATION.md](docs/AUTHENTICATION.md) · [docs/RBAC.md](docs/RBAC.md) · [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md)
+- [docs/MUNICIPAL_WORKFLOW.md](docs/MUNICIPAL_WORKFLOW.md) · [docs/AUDIT_LOGGING.md](docs/AUDIT_LOGGING.md) · [docs/BACKUP_RECOVERY.md](docs/BACKUP_RECOVERY.md) · [docs/INCIDENT_RESPONSE.md](docs/INCIDENT_RESPONSE.md)
+- [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) · [docs/PITCH_DECK.md](docs/PITCH_DECK.md) · [docs/VOICE_VALIDATION.md](docs/VOICE_VALIDATION.md) · [docs/HACKATHON_SUBMISSION_CHECKLIST.md](docs/HACKATHON_SUBMISSION_CHECKLIST.md)

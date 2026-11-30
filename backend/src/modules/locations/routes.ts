@@ -10,6 +10,7 @@ import {
 } from '@nammavoice/validation'
 import type { AppConfig } from '../../config/env.js'
 import type { Database } from '../../database/client.js'
+import { buildRequireOperator } from '../../middleware/adminAuth.js'
 import { buildRequireGuestSession } from '../../middleware/session.js'
 import { AppError } from '../../utils/errors.js'
 import { normalizeCityName, normalizeStateName } from '../routing/routes.js'
@@ -503,20 +504,9 @@ export function registerLocationRoutes(
     },
   )
 
-  app.get('/api/v1/admin/map', async (request) => {
-    if (!config.enableDemoAdmin) {
-      throw new AppError(403, 'ADMIN_DISABLED', 'Admin map is disabled.')
-    }
-    if (
-      config.demoAdminToken &&
-      request.headers['x-demo-admin-token'] !== config.demoAdminToken
-    ) {
-      throw new AppError(
-        401,
-        'ADMIN_UNAUTHORIZED',
-        'Valid admin token is required.',
-      )
-    }
+  const requireAdminRead = buildRequireOperator(db, config, 'complaints:read')
+
+  app.get('/api/v1/admin/map', { preHandler: requireAdminRead }, async () => {
     const res = await db.query<{
       id: string
       reference_id: string
@@ -527,10 +517,10 @@ export function registerLocationRoutes(
       city: string | null
     }>(
       `SELECT c.id, c.reference_id, c.category_id, c.status,
-              l.latitude, l.longitude, l.city
-       FROM complaints c
-       JOIN complaint_locations l ON l.complaint_id = c.id
-       WHERE l.latitude IS NOT NULL AND l.longitude IS NOT NULL`,
+                l.latitude, l.longitude, l.city
+         FROM complaints c
+         JOIN complaint_locations l ON l.complaint_id = c.id
+         WHERE l.latitude IS NOT NULL AND l.longitude IS NOT NULL`,
     )
     return {
       environment: 'demonstration_only',

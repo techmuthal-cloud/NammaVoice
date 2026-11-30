@@ -24,12 +24,31 @@ export const complaintStatuses = [
   'confirmed',
   'tracking',
   'submitted',
+  'underReview',
+  'assigned',
   'acknowledged',
   'inProgress',
   'resolved',
+  'closed',
+  'reopened',
+  'rejected',
 ] as const
 
 export type ComplaintStatus = (typeof complaintStatuses)[number]
+
+export const operatorRoles = ['officer', 'moderator', 'admin'] as const
+export type OperatorRole = (typeof operatorRoles)[number]
+
+export interface OperatorProfile {
+  id: string
+  username: string
+  displayName: string
+  role: OperatorRole
+  departmentId?: string | null
+  jurisdictionCity?: string | null
+  disabled: boolean
+  isDemoOperator: true
+}
 
 export const submissionModes = ['internal', 'assisted', 'official'] as const
 export type SubmissionMode = (typeof submissionModes)[number]
@@ -84,6 +103,11 @@ export interface ComplaintRecord {
   evidence: EvidenceMetadata | null
   status: ComplaintStatus
   submissionMode: SubmissionMode
+  assignedDepartment?: string | null
+  assignedOperatorId?: string | null
+  serviceDeadlineAt?: string | null
+  escalatedAt?: string | null
+  reopenReason?: string | null
   statusHistory: StatusHistoryEntry[]
   createdAt: string
   updatedAt: string

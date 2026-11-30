@@ -6,12 +6,14 @@ import { StatusTimeline } from '@/components/complaints/StatusTimeline'
 import { LocationPreview } from '@/components/location/LocationPreview'
 import { Button } from '@/components/ui/Button'
 import {
+  Alert,
   Badge,
   Card,
   ErrorState,
   PageHeader,
   Skeleton,
 } from '@/components/ui/Feedback'
+import { Input } from '@/components/ui/Fields'
 import { useLanguage } from '@/i18n/language'
 import type { Message } from '@/i18n/messages'
 import { complaintRepository } from '@/services/complaintRepository'
@@ -27,6 +29,9 @@ export function ComplaintDetailPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null)
   const [retryTick, setRetryTick] = useState(0)
+  const [reopenReason, setReopenReason] = useState('')
+  const [actionError, setActionError] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const handleRetry = useCallback(() => {
     setLoaded(false)
@@ -202,6 +207,102 @@ export function ComplaintDetailPage() {
           events={record.statusHistory}
         />
       </Card>
+
+      {(record.assignedDepartment ||
+        record.serviceDeadlineAt ||
+        record.escalatedAt) && (
+        <Card className="space-y-2 p-5 text-sm">
+          <h2 className="text-base font-semibold text-primary">
+            Workflow routing metadata
+          </h2>
+          {record.assignedDepartment && (
+            <p>
+              <strong>Assigned queue:</strong>{' '}
+              {t(`cat_${record.assignedDepartment}` as Message)}
+            </p>
+          )}
+          {record.serviceDeadlineAt && (
+            <p>
+              <strong>Proposed prototype service target:</strong>{' '}
+              {new Date(record.serviceDeadlineAt).toLocaleString()} (internal
+              target, not a statutory deadline)
+            </p>
+          )}
+          {record.escalatedAt && (
+            <p className="text-warning font-medium">
+              Escalated on {new Date(record.escalatedAt).toLocaleString()}
+            </p>
+          )}
+        </Card>
+      )}
+
+      {actionError && (
+        <Alert tone="error" title={t('error')}>
+          {actionError}
+        </Alert>
+      )}
+
+      {(record.status === 'resolved' || record.status === 'closed') && (
+        <Card className="space-y-3 p-5">
+          <h2 className="text-base font-semibold text-primary">
+            Reopen or appeal resolution
+          </h2>
+          <Input
+            label="Reason for reopening"
+            value={reopenReason}
+            onChange={(e) => setReopenReason(e.target.value)}
+            placeholder="Describe why the issue remains unresolved"
+          />
+          <Button
+            variant="outline"
+            disabled={reopenReason.trim().length < 5}
+            onClick={() => {
+              setActionError(null)
+              void complaintRepository
+                .reopen(record.id, reopenReason.trim())
+                .then((updated) => {
+                  setRecord(updated)
+                  setReopenReason('')
+                })
+                .catch((err) => {
+                  setActionError(
+                    err instanceof Error
+                      ? err.message
+                      : 'Could not reopen complaint.',
+                  )
+                })
+            }}
+          >
+            Reopen complaint
+          </Button>
+        </Card>
+      )}
+
+      <div className="flex justify-end">
+        <Button
+          variant="ghost"
+          disabled={deleting}
+          onClick={() => {
+            setDeleting(true)
+            setActionError(null)
+            void complaintRepository
+              .deleteOwned(record.id)
+              .then(() => {
+                navigate('/complaints')
+              })
+              .catch((err) => {
+                setDeleting(false)
+                setActionError(
+                  err instanceof Error
+                    ? err.message
+                    : 'Could not delete complaint record.',
+                )
+              })
+          }}
+        >
+          {deleting ? t('processing') : 'Delete my record'}
+        </Button>
+      </div>
     </div>
   )
 }

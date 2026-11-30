@@ -34,6 +34,12 @@ export interface ComplaintRepository {
     complaintId: string,
     evidenceId: string,
   ): Promise<EvidenceMetadata | null>
+  recoverByCode(
+    reference: string,
+    recoveryCode: string,
+  ): Promise<ComplaintRecord>
+  reopen(id: string, reason: string): Promise<ComplaintRecord>
+  deleteOwned(id: string): Promise<void>
   updateStatus(
     id: string,
     status: ComplaintStatus,
@@ -145,17 +151,24 @@ export class ApiComplaintRepository implements ComplaintRepository {
       },
     }
 
-    const res = await apiFetch<{ complaint: ComplaintRecord }>(
-      '/api/v1/complaints',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': draft.id,
-        },
-        body: JSON.stringify(payload),
+    const res = await apiFetch<{
+      complaint: ComplaintRecord
+      recoveryCode?: string
+    }>('/api/v1/complaints', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': draft.id,
       },
-    )
+      body: JSON.stringify(payload),
+    })
+
+    if (res.recoveryCode && typeof window !== 'undefined') {
+      window.sessionStorage.setItem(
+        `nv_recovery_${res.complaint.id}`,
+        res.recoveryCode,
+      )
+    }
 
     if (draft.evidence?.id) {
       const uploaded = await this.uploadEvidence(
@@ -166,11 +179,51 @@ export class ApiComplaintRepository implements ComplaintRepository {
         return {
           ...res.complaint,
           evidence: uploaded,
+          ...(res.recoveryCode ? { recoveryCode: res.recoveryCode } : {}),
         }
       }
     }
 
-    return res.complaint
+    return {
+      ...res.complaint,
+      ...(res.recoveryCode ? { recoveryCode: res.recoveryCode } : {}),
+    }
+  }
+
+  async recoverByCode(
+    reference: string,
+    recoveryCode: string,
+  ): Promise<ComplaintRecord> {
+    await ensureGuestSession()
+    const data = await apiFetch<{ complaint: ComplaintRecord }>(
+      '/api/v1/complaints/recover',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference, recoveryCode }),
+      },
+    )
+    return data.complaint
+  }
+
+  async reopen(id: string, reason: string): Promise<ComplaintRecord> {
+    await ensureGuestSession()
+    const data = await apiFetch<{ complaint: ComplaintRecord }>(
+      `/api/v1/complaints/${encodeURIComponent(id)}/reopen`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason }),
+      },
+    )
+    return data.complaint
+  }
+
+  async deleteOwned(id: string): Promise<void> {
+    await ensureGuestSession()
+    await apiFetch(`/api/v1/complaints/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
   }
 
   async updateStatus(

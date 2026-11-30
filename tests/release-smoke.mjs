@@ -89,6 +89,9 @@ async function main() {
   assert.equal(createRes.status, 201)
   const created = await createRes.json()
   const complaintId = created.complaint.id
+  const reference = created.complaint.reference
+  const recoveryCode = created.recoveryCode
+  assert.ok(recoveryCode && recoveryCode.startsWith('NVRC-'))
 
   // 5b. Attach valid PNG evidence & retrieve as owner
   const form = new FormData()
@@ -151,14 +154,32 @@ async function main() {
   })
   assert.equal(crossRes.status, 404)
 
-  // 8. Admin portal is enabled & returns created complaint without extra token config
+  // 8. Admin endpoints are locked by default without auth in public Docker startup
   const adminRes = await fetch(`${BASE_URL}/api/v1/admin/complaints`)
-  assert.equal(adminRes.status, 200)
-  const adminJson = await adminRes.json()
-  assert.ok(
-    adminJson.complaints.some((c) => c.id === complaintId),
-    'Created citizen complaint must appear in admin queue',
-  )
+  assert.equal(adminRes.status, 403)
+
+  // 9. Reference ID alone fails recovery; valid recoveryCode succeeds for Session B
+  const badRecover = await fetch(`${BASE_URL}/api/v1/complaints/recover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', cookie: cookieB },
+    body: JSON.stringify({ reference, recoveryCode: 'INVALID-CODE-9999' }),
+  })
+  assert.equal(badRecover.status, 404)
+
+  const goodRecover = await fetch(`${BASE_URL}/api/v1/complaints/recover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', cookie: cookieB },
+    body: JSON.stringify({ reference, recoveryCode }),
+  })
+  assert.equal(goodRecover.status, 200)
+
+  // Restore ownership to Session A for persistence check after container restart
+  const restoreA = await fetch(`${BASE_URL}/api/v1/complaints/recover`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', cookie: cookieA },
+    body: JSON.stringify({ reference, recoveryCode }),
+  })
+  assert.equal(restoreA.status, 200)
 
   await fs.writeFile(
     stateFile,

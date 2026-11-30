@@ -3,6 +3,7 @@ import {
   complaintCategories,
   complaintStatuses,
   locales,
+  operatorRoles,
   urgencyLevels,
 } from '@nammavoice/shared-types'
 
@@ -96,4 +97,38 @@ export const listComplaintsQuerySchema = z.object({
 
 export const uuidParamSchema = z.object({
   id: z.string().uuid(),
+})
+
+export const operatorLoginSchema = z.object({
+  username: z.string().trim().min(3).max(60),
+  password: z.string().min(8).max(128),
+})
+
+export const createOperatorSchema = z.object({
+  username: z.string().trim().min(3).max(60),
+  displayName: z.string().trim().min(2).max(100),
+  password: z.string().min(10).max(128),
+  role: z.enum(operatorRoles),
+  departmentId: complaintCategorySchema.optional().nullable(),
+  jurisdictionCity: z.string().trim().max(120).optional().nullable(),
+})
+
+export const assignComplaintSchema = z.object({
+  department: complaintCategorySchema,
+  assignedOperatorId: z.string().uuid().optional().nullable(),
+  serviceDeadlineHours: z.coerce.number().int().min(1).max(720).default(72),
+  detail: z.string().trim().max(500).optional(),
+})
+
+export const escalateComplaintSchema = z.object({
+  reason: z.string().trim().min(5).max(500),
+})
+
+export const recoverComplaintSchema = z.object({
+  reference: z.string().trim().min(6).max(40),
+  recoveryCode: z.string().trim().min(10).max(100),
+})
+
+export const reopenComplaintSchema = z.object({
+  reason: z.string().trim().min(5).max(500),
 })
