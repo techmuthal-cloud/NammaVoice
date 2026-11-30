@@ -21,6 +21,8 @@ const envSchema = z.object({
     .default('http://localhost:3000,http://localhost:3001'),
   PUBLIC_ORIGIN: z.string().optional(),
   RENDER_EXTERNAL_URL: z.string().optional(),
+  APP_URL: z.string().optional(),
+  SITE_URL: z.string().optional(),
   TRUST_PROXY: z
     .enum(['true', 'false'])
     .default('true')
@@ -118,6 +120,8 @@ export function loadConfig(
       parsed.CORS_ORIGIN,
       publicOrigin,
       renderExternalUrl,
+      parsed.APP_URL,
+      parsed.SITE_URL,
     ]),
     trustProxy: parsed.TRUST_PROXY,
     cookieSecure: parsed.COOKIE_SECURE,

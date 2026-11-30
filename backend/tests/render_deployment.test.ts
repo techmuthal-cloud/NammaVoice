@@ -84,6 +84,7 @@ describe('Render Single-Service Deployment, Proxy Security & DB Evidence Storage
       TRUST_PROXY: 'true',
       RENDER_EXTERNAL_URL: 'https://nammavoice.onrender.com',
       ENABLE_DEMO_ADMIN: 'false',
+      APP_URL: 'https://nammavoice.antideploy.app',
       SESSION_SECRET: 'render-test-session-secret-0123456789',
     })
     app = await buildApp(db, config)
@@ -194,6 +195,17 @@ describe('Render Single-Service Deployment, Proxy Security & DB Evidence Storage
     })
     expect(adminLocked.statusCode).toBe(403)
     expect(adminLocked.json().error.code).toBe('ADMIN_DISABLED')
+
+    const antideployOrigin = await app.inject({
+      method: 'POST',
+      url: '/api/v1/session',
+      headers: {
+        origin: 'https://nammavoice.antideploy.app',
+        host: 'nammavoice.antideploy.app',
+        'x-forwarded-proto': 'https',
+      },
+    })
+    expect(antideployOrigin.statusCode).toBe(200)
   })
 
   it('persists and serves bounded evidence bytes from PostgreSQL without ephemeral disk files', async () => {
